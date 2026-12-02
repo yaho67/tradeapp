@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14202b"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zones">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Zones</title>
+<style>
+:root{--bg:#14202b;--pn:#1c2b38;--tx:#e6edf2;--mt:#8a9cab;--up:#2fb8a0;--dn:#e8654f;--ac:#e8a33d}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);max-width:720px;margin:auto}
+.bar{display:flex;gap:6px;padding:8px 10px;flex-wrap:wrap;align-items:center}
+button{background:var(--pn);color:var(--mt);border:1px solid #2b3d4d;border-radius:8px;padding:7px 11px;font:inherit}
+button.on{color:var(--bg);background:var(--ac);border-color:var(--ac)}
+.sp{flex:1}.st{color:var(--mt);font-size:12px;padding:0 10px}
+canvas{width:100%;height:46vh;min-height:280px;display:block;touch-action:pan-y}
+.card{margin:8px 10px;padding:12px;background:var(--pn);border-radius:10px;border-left:4px solid var(--mt)}
+.card.B{border-color:var(--up)}.card.S{border-color:var(--dn)}
+.card b{font-size:17px}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.g div{font-size:12px;color:var(--mt)}.g span{display:block;color:var(--tx);font-size:14px}
+.row{display:flex;justify-content:space-between;padding:9px 10px;border-top:1px solid #243543;font-size:13px}
+.B .d,.row.B .d{color:var(--up)}.S .d,.row.S .d{color:var(--dn)}
+input{width:100%;background:var(--pn);color:var(--tx);border:1px solid #2b3d4d;border-radius:8px;padding:8px;font:inherit}
+small{color:var(--mt);display:block;padding:10px;font-size:11px}
+</style></head><body>
+<div class="bar" id="b1"></div>
+<div class="bar" id="b2"></div>
+<canvas id="cv"></canvas>
+<div class="st" id="st">загрузка…</div>
+<div id="card"></div><div id="list"></div>
+<details style="padding:10px"><summary style="color:var(--mt)">Настройки</summary>
+<p style="color:var(--mt);font-size:12px">Если данные не грузятся (биржа блокирует запросы из браузера), вставьте адрес прокси. Запрос будет отправлен как «адрес + ссылка BingX».</p>
+<input id="px" placeholder="https://ваш-воркер.workers.dev/?url="></details>
+<small>Сигналы строятся по правилам зон и структур Crypto Rait, это не прогноз и не финансовая рекомендация. Проверяйте логику на истории и всегда ставьте стоп.</small>
+<script>
+const $=id=>document.getElementById(id),DUR={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const S={sym:'BTC',tf:'15m',ztf:'4h',off:0,sel:null,C:[],Z:[],sig:[]};
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('px').value=ls.get('px');$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};
+
+async function kl(sym,iv){
+  const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=500`,px=ls.get('px');
+  let r;try{r=await fetch(u)}catch(e){if(!px)throw e;r=await fetch(px+encodeURIComponent(u))}
+  const j=await r.json();if(!j.data)throw new Error(j.msg||'нет данных');
+  return j.data.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close})).sort((a,b)=>a.t-b.t);
+}
+// ---- зоны: горизонтальные, от open/close до дальнего шипа ----
+function zones(c){
+  const n=3,Z=[];
+  for(let i=n;i<c.length-n;i++){const k=c[i];let H=1,L=1;
+    for(let j=1;j<=n;j++){if(c[i-j].h>=k.h||c[i+j].h>k.h)H=0;if(c[i-j].l<=k.l||c[i+j].l<k.l)L=0}
+    if(H)Z.push({type:'R',lo:Math.min(k.o,k.c),hi:k.h,i});
+    if(L)Z.push({type:'S',lo:k.l,hi:Math.max(k.o,k.c),i});}
+  Z.sort((a,b)=>a.lo-b.lo);const M=[];
+  for(const z of Z){const m=M.find(x=>x.type===z.type&&z.lo<=x.hi&&z.hi>=x.lo);
+    if(m){m.lo=Math.min(m.lo,z.lo);m.hi=Math.max(m.hi,z.hi);m.n++;m.i=Math.max(m.i,z.i)}else M.push({...z,n:1})}
+  return M.filter(z=>{for(let j=z.i+1;j<c.length;j++){if(z.type=='R'&&c[j].c>z.hi)return 0;if(z.type=='S'&&c[j].c<z.lo)return 0}return 1});
+}
+const zc=new Map();
+function zonesAt(H,t,ztf){const e=H.filter(k=>k.t+DUR[ztf]<=t),key=e.length;
+  if(!zc.has(key))zc.set(key,zones(e));return zc.get(key)}
+// ---- паттерны (картинка): пин-бар, поглощение, ППР, внутр. бар, фэйки ----
+function pats(c,i){
+  const a=c[i],p=c[i-1],r=[],body=Math.abs(a.c-a.o)||1e-9,up=a.h-Math.max(a.o,a.c),dn=Math.min(a.o,a.c)-a.l;
+  if(up>=2*body&&up>=2*dn)r.push(['Пин-бар','S']);
+  if(dn>=2*body&&dn>=2*up)r.push(['Пин-бар','B']);
+  if(a.h>p.h&&a.l<p.l&&a.c>a.o)r.push(['Поглощение','B']);
+  if(a.h>p.h&&a.l<p.l&&a.c<a.o)r.push(['Поглощение','S']);
+  if(a.c>p.h&&a.c>a.o&&p.c<p.o)r.push(['ППР','B']);
+  if(a.c<p.l&&a.c<a.o&&p.c>p.o)r.push(['ППР','S']);
+  if(a.h<=p.h&&a.l>=p.l)r.push(['Внутренний бар','X']);
+  if(i>=2){const m=c[i-2];if(p.h<=m.h&&p.l>=m.l){
+    if(a.h>p.h&&a.c<p.h)r.push(['Фэйки','S']);if(a.l<p.l&&a.c>p.l)r.push(['Фэйки','B'])}}
+  return r;
+}
+// ---- структура: 2-й максимум выше 1-го (или 2-й минимум ниже), откат, паттерн по направлению ----
+function swings(c,end){const n=2,H=[],L=[];
+  for(let j=n;j<=end-n;j++){let h=1,l=1;
+    for(let q=1;q<=n;q++){if(c[j-q].h>=c[j].h||c[j+q].h>c[j].h)h=0;if(c[j-q].l<=c[j].l||c[j+q].l<c[j].l)l=0}
+    if(h)H.push(j);if(l)L.push(j)}return{H,L}}
+function trend(c,i){
+  const{H,L}=swings(c,i);if(H.length<2||L.length<2)return null;
+  const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2);
+  if(c[h2].h>c[h1].h&&c[l2].l>c[l1].l&&c[i].l<c[h2].h&&i-h2<25)return 'B';
+  if(c[l2].l<c[l1].l&&c[h2].h<c[h1].h&&c[i].h>c[l2].l&&i-l2<25)return 'S';
+  return null;
+}
+function build(c,H,ztf){
+  const out=[],start=Math.max(5,c.length-200);
+  for(let i=start;i<c.length;i++){
+    const a=c[i],p=c[i-1],Z=zonesAt(H,a.t,ztf),tr=trend(c,i),P=pats(c,i);
+    for(const[name,d0]of P){
+      const found=[];
+      for(const z of Z){if(a.l<=z.hi&&a.h>=z.lo){
+        if(z.type=='S'&&(d0=='B'||d0=='X'))found.push({d:'B',why:'Зона поддержки',z});
+        if(z.type=='R'&&(d0=='S'||d0=='X'))found.push({d:'S',why:'Зона сопротивления',z})}}
+      if(tr&&(d0==tr||d0=='X'))found.push({d:tr,why:'Структура '+(tr=='B'?'вверх':'вниз')});
+      const seen={};
+      for(const f of found){if(seen[f.d])continue;seen[f.d]=1;
+        const buf=a.c*0.0005,E=a.c,
+          SL=f.d=='B'?Math.min(a.l,p.l)-buf:Math.max(a.h,p.h)+buf,R=Math.abs(E-SL),
+          TP=f.d=='B'?E+2*R:E-2*R;
+        const opp=Z.filter(z=>f.d=='B'?(z.type=='R'&&z.lo>E):(z.type=='S'&&z.hi<E))
+          .sort((x,y)=>f.d=='B'?x.lo-y.lo:y.hi-x.hi)[0];
+        const tz=opp?(f.d=='B'?opp.lo:opp.hi):null;
+        out.push({i,t:a.t,d:f.d,name,why:f.why,E,SL,TP,TZ:tz,rr:tz?Math.abs(tz-E)/R:null,R});}
+    }
+  }
+  return out;
+}
+// ---- загрузка ----
+async function load(){
+  $('st').textContent='загрузка…';
+  try{
+    const[c,H]=await Promise.all([kl(S.sym,S.tf),kl(S.sym,S.ztf)]);
+    S.C=c;S.H=H;const closed=c.slice(0,-1);zc.clear();
+    S.sig=build(closed,H,S.ztf);
+    const last=c.at(-1),all=zones(H.slice(0,-1)).filter(z=>Math.abs((z.lo+z.hi)/2/last.c-1)<.12);
+    S.Z=all;S.closedN=closed.length;
+    $('st').textContent=`${S.sym}/USDT · ${S.tf} · зоны ${S.ztf} · ${new Date().toLocaleTimeString('ru')}`;
+  }catch(e){$('st').textContent='Нет данных: '+e.message+'. Откройте «Настройки» и добавьте прокси.'}
+  panel();draw();
+}
+function fmt(x){return x>=100?x.toFixed(1):x>=1?x.toFixed(3):x.toFixed(5)}
+function panel(){
+  const s=S.sig,lastClosed=S.closedN-1,cur=s.filter(x=>x.i==lastClosed),show=S.sel||cur[0]||null;
+  $('card').innerHTML=show?`<div class="card ${show.d}"><b class="d">${show.d=='B'?'Покупка':'Продажа'}</b> · ${show.name}<br><span style="color:var(--mt)">${show.why} · ${new Date(show.t).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${show===cur[0]?' · последняя закрытая свеча':''}</span>
+  <div class="g"><div>Вход<span>${fmt(show.E)}</span></div><div>Стоп<span>${fmt(show.SL)}</span></div><div>Тейк 1:2<span>${fmt(show.TP)}</span></div><div>До зоны<span>${show.TZ?fmt(show.TZ)+' (1:'+show.rr.toFixed(1)+')':'нет'}</span></div></div></div>`
+  :`<div class="card">Сейчас сигнала нет. Ждём: цена у зоны, затем паттерн по направлению зоны.</div>`;
+  $('list').innerHTML=[...s].reverse().slice(0,25).map(x=>`<div class="row ${x.d}" data-t="${x.t}"><span><b class="d">${x.d=='B'?'▲ Покупка':'▼ Продажа'}</b> ${x.name}</span><span>${x.why.split(' ')[0]} · ${new Date(x.t).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>`).join('');
+  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{S.sel=S.sig.find(x=>x.t==r.dataset.t);S.off=Math.max(0,S.C.length-1-S.sel.i-40);panel();draw();scrollTo(0,0)});
+}
+// ---- график ----
+const cv=$('cv'),X=cv.getContext('2d'),VIS=80;
+function draw(){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,Ht=cv.clientHeight;cv.width=W*dpr;cv.height=Ht*dpr;X.setTransform(dpr,0,0,dpr,0,0);
+  X.clearRect(0,0,W,Ht);const c=S.C;if(!c.length)return;
+  const end=c.length-S.off,vis=c.slice(Math.max(0,end-VIS),end),i0=end-vis.length;
+  let mx=Math.max(...vis.map(k=>k.h)),mn=Math.min(...vis.map(k=>k.l));const pad=(mx-mn)*.06;mx+=pad;mn-=pad;
+  const pw=44,cw=(W-pw)/VIS,y=p=>(mx-p)/(mx-mn)*(Ht-16)+8;
+  for(const z of S.Z){if(z.hi<mn||z.lo>mx)continue;X.fillStyle=z.type=='S'?'rgba(47,184,160,.2)':'rgba(232,101,79,.2)';
+    X.fillRect(0,y(z.hi),W-pw,Math.max(2,y(z.lo)-y(z.hi)));}
+  X.font='10px system-ui';X.fillStyle='#8a9cab';X.textAlign='left';
+  for(let q=0;q<=4;q++){const p=mn+(mx-mn)*q/4;X.fillText(fmt(p),W-pw+4,y(p)+3)}
+  vis.forEach((k,j)=>{const x=j*cw+cw/2,col=k.c>=k.o?'#2fb8a0':'#e8654f';X.strokeStyle=X.fillStyle=col;
+    X.beginPath();X.moveTo(x,y(k.h));X.lineTo(x,y(k.l));X.stroke();
+    const t=y(Math.max(k.o,k.c)),b=y(Math.min(k.o,k.c));X.fillRect(x-cw*.35,t,cw*.7,Math.max(1,b-t))});
+  for(const s of S.sig){const j=s.i-i0;if(j<0||j>=vis.length)continue;const x=j*cw+cw/2,B=s.d=='B';
+    X.fillStyle=B?'#2fb8a0':'#e8654f';X.beginPath();const yy=B?y(vis[j].l)+12:y(vis[j].h)-12,dd=B?-7:7;
+    X.moveTo(x,yy+dd);X.lineTo(x-5,yy-dd);X.lineTo(x+5,yy-dd);X.fill()}
+  const sh=S.sel||S.sig.find(x=>x.i==S.closedN-1);
+  if(sh){const lines=[[sh.E,'#e6edf2','вход'],[sh.SL,'#e8654f','стоп'],[sh.TP,'#2fb8a0','тейк']];
+    X.setLineDash([5,4]);for(const[p,col,l]of lines){if(p<mn||p>mx)continue;X.strokeStyle=col;X.beginPath();X.moveTo(0,y(p));X.lineTo(W-pw,y(p));X.stroke();X.fillStyle=col;X.fillText(l,4,y(p)-3)}X.setLineDash([])}
+}
+let dx=null;cv.onpointerdown=e=>{dx=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(dx==null)return;const cw=cv.clientWidth/VIS,d=Math.round((e.clientX-dx)/cw);if(d){S.off=Math.max(0,Math.min(S.C.length-VIS,S.off+d));dx=e.clientX;draw()}};
+cv.onpointerup=()=>dx=null;addEventListener('resize',draw);
+// ---- кнопки ----
+function btns(id,items,key,fn){$(id).innerHTML='';items.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.className=S[key]==v?'on':'';
+  b.onclick=()=>{S[key]=v;S.sel=null;S.off=0;btns('b1',[['BTC','BTC'],['ETH','ETH'],['SOL','SOL']],'sym');ui();load()};$(id).append(b)})}
+function ui(){
+  const mk=(id,items,key)=>{const el=$(id);el.querySelectorAll('.g'+key).forEach(n=>n.remove());
+    items.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.className='g'+key+(S[key]==v?' on':'');b.onclick=()=>{S[key]=v;S.sel=null;S.off=0;ui();load()};el.append(b)})};
+  $('b1').innerHTML='';$('b2').innerHTML='';
+  mk('b1',[['BTC','BTC'],['ETH','ETH'],['SOL','SOL']],'sym');
+  const sp=document.createElement('span');sp.className='sp';$('b1').append(sp);
+  const r=document.createElement('button');r.textContent='Обновить';r.onclick=load;$('b1').append(r);
+  const t=document.createElement('span');t.className='st';t.textContent='Сигналы';$('b2').append(t);
+  mk('b2',[['15m','15м'],['1h','1ч']],'tf');
+  const t2=document.createElement('span');t2.className='st';t2.textContent='Зоны';$('b2').append(t2);
+  mk('b2',[['4h','4ч'],['1d','1д']],'ztf');
+}
+ui();load();setInterval(load,60000);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
