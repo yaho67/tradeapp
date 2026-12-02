@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14202b"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zones">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Zones</title>
+<style>
+:root{--bg:#14202b;--pn:#1c2b38;--tx:#e6edf2;--mt:#8a9cab;--up:#2fb8a0;--dn:#e8654f;--ac:#e8a33d}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);max-width:760px;margin:auto}
+.bar{display:flex;gap:5px;padding:6px 8px;flex-wrap:wrap;align-items:center}
+button{background:var(--pn);color:var(--mt);border:1px solid #2b3d4d;border-radius:8px;padding:7px 10px;font:inherit;font-size:14px}
+button.on{color:var(--bg);background:var(--ac);border-color:var(--ac)}
+button.tS.on{background:var(--up);border-color:var(--up)}button.tR.on{background:var(--dn);border-color:var(--dn)}
+.sp{flex:1}.st{color:var(--mt);font-size:12px;padding:2px 10px}
+canvas{width:100%;height:58vh;min-height:320px;display:block;touch-action:none;background:#101b25}
+.card{margin:8px;padding:12px;background:var(--pn);border-radius:10px;border-left:4px solid var(--mt)}
+.card.B{border-color:var(--up)}.card.S{border-color:var(--dn)}.card b{font-size:17px}
+.card ol{margin:8px 0;padding-left:20px;font-size:14px}.card li{margin:5px 0}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g div{font-size:12px;color:var(--mt)}.g span{display:block;color:var(--tx);font-size:14px}
+.B .d{color:var(--up)}.S .d{color:var(--dn)}.mt{color:var(--mt);font-size:13px}
+input{width:100%;background:var(--pn);color:var(--tx);border:1px solid #2b3d4d;border-radius:8px;padding:8px;font:inherit}
+small{color:var(--mt);display:block;padding:10px;font-size:11px}
+</style></head><body>
+<div class="bar" id="b1"></div><div class="bar" id="b2"></div>
+<canvas id="cv"></canvas><div class="st" id="st">загрузка…</div><div id="card"></div>
+<details style="padding:10px"><summary class="mt">Настройки</summary>
+<p class="mt">Адрес прокси (если данные не грузятся напрямую):</p>
+<input id="px" placeholder="https://ваш-воркер.workers.dev/?url="></details>
+<small>Приложение показывает сигналы по правилам зон и структур, это не прогноз и не финансовая рекомендация. Решение и риск остаются за вами.</small>
+<script>
+const $=id=>document.getElementById(id),DUR={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5},PW=50;
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const S={sym:'BTC',tf:'15m',tool:'hand',auto:false,cw:8,left:0,C:[],H:[],AZ:[],sel:-1,cur:null,pre:null,W:360,Hh:400,mn:0,mx:1,sig:null,first:true};
+const ldDR=()=>{try{return JSON.parse(ls.get('dr_'+S.sym)||'[]')}catch(e){return[]}};
+let DR=ldDR();const svDR=()=>ls.set('dr_'+S.sym,JSON.stringify(DR));
+$('px').value=ls.get('px');$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};
+async function kl(sym,iv){
+  const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=500`,px=ls.get('px');
+  let r;try{r=await fetch(u)}catch(e){if(!px)throw e;r=await fetch(px+encodeURIComponent(u))}
+  const j=await r.json();if(!j.data)throw new Error(j.msg||'нет данных');
+  return j.data.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close})).sort((a,b)=>a.t-b.t);
+}
+const fmt=x=>x>=100?x.toFixed(1):x>=1?x.toFixed(3):x.toFixed(5);
+// ---------- авто-зоны (по желанию): open/close + дальний шип, 4ч ----------
+function zones(c){const n=3,Z=[];
+  for(let i=n;i<c.length-n;i++){const k=c[i];let H=1,L=1;
+    for(let j=1;j<=n;j++){if(c[i-j].h>=k.h||c[i+j].h>k.h)H=0;if(c[i-j].l<=k.l||c[i+j].l<k.l)L=0}
+    if(H)Z.push({type:'R',lo:Math.min(k.o,k.c),hi:k.h,i});if(L)Z.push({type:'S',lo:k.l,hi:Math.max(k.o,k.c),i})}
+  Z.sort((a,b)=>a.lo-b.lo);const M=[];
+  for(const z of Z){const m=M.find(x=>x.type===z.type&&z.lo<=x.hi&&z.hi>=x.lo);
+    if(m){m.lo=Math.min(m.lo,z.lo);m.hi=Math.max(m.hi,z.hi);m.i=Math.max(m.i,z.i)}else M.push({...z})}
+  return M.filter(z=>{for(let j=z.i+1;j<c.length;j++){if(z.type=='R'&&c[j].c>z.hi)return 0;if(z.type=='S'&&c[j].c<z.lo)return 0}return 1})}
+function allZones(c){const Z=[];
+  for(const d of DR){if(d.k=='L')continue;const lo=Math.min(d.p1,d.p2),hi=Math.max(d.p1,d.p2);let br=0;
+    for(const k of c){if(k.t<=d.t1)continue;if((d.k=='S'&&k.c<lo)||(d.k=='R'&&k.c>hi)){br=1;break}}
+    if(!br&&d.t1<=c.at(-1).t)Z.push({type:d.k,lo,hi,src:'ваша зона'})}
+  if(S.auto)for(const z of S.AZ)Z.push({...z,src:'авто-зона 4ч'});return Z}
+// ---------- паттерны (с картинки) ----------
+function pats(c,i){const a=c[i],p=c[i-1],r=[],body=Math.abs(a.c-a.o)||1e-9,up=a.h-Math.max(a.o,a.c),dn=Math.min(a.o,a.c)-a.l;
+  if(up>=2*body&&up>=2*dn)r.push(['Пин-бар','S',`верхний шип в ${(up/body).toFixed(1)}× больше тела и больше нижнего шипа`]);
+  if(dn>=2*body&&dn>=2*up)r.push(['Пин-бар','B',`нижний шип в ${(dn/body).toFixed(1)}× больше тела и больше верхнего шипа`]);
+  if(a.h>p.h&&a.l<p.l&&a.c>a.o)r.push(['Поглощение','B','свеча перекрыла максимум и минимум предыдущей и закрылась вверх']);
+  if(a.h>p.h&&a.l<p.l&&a.c<a.o)r.push(['Поглощение','S','свеча перекрыла максимум и минимум предыдущей и закрылась вниз']);
+  if(a.c>p.h&&a.c>a.o&&p.c<p.o)r.push(['ППР','B','закрылась выше максимума предыдущей свечи']);
+  if(a.c<p.l&&a.c<a.o&&p.c>p.o)r.push(['ППР','S','закрылась ниже минимума предыдущей свечи']);
+  if(a.h<=p.h&&a.l>=p.l)r.push(['Внутренний бар','X','свеча целиком внутри диапазона предыдущей, торгуется в обе стороны, направление задаёт зона или структура']);
+  if(i>=2){const m=c[i-2];if(p.h<=m.h&&p.l>=m.l){
+    if(a.h>p.h&&a.c<p.h)r.push(['Фэйки','S','ложный прокол максимума внутреннего бара и возврат под него']);
+    if(a.l<p.l&&a.c>p.l)r.push(['Фэйки','B','ложный прокол минимума внутреннего бара и возврат над него'])}}
+  return r}
+// ---------- структура: 1-й экстремум, 1-й откат, 2-й экстремум дальше, затем откат ----------
+function swings(c,end){const H=[],L=[];for(let j=2;j<=end-2;j++){let h=1,l=1;
+  for(let q=1;q<=2;q++){if(c[j-q].h>=c[j].h||c[j+q].h>c[j].h)h=0;if(c[j-q].l<=c[j].l||c[j+q].l<c[j].l)l=0}
+  if(h)H.push(j);if(l)L.push(j)}return{H,L}}
+function trend(c,i){const{H,L}=swings(c,i),a=c[i];if(H.length<2||L.length<2)return null;
+  const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2);
+  const lb=L.filter(j=>j<h2).at(-1);
+  if(lb!==undefined&&lb>h1&&c[h2].h>c[h1].h&&i-h2<=20){const leg=c[h2].h-c[lb].l,rt=(c[h2].h-a.l)/leg;
+    if(leg>0&&rt>=.2&&rt<1)return{d:'B',p1:c[h1].h,p2:c[h2].h,pb:c[lb].l,rt}}
+  const hb=H.filter(j=>j<l2).at(-1);
+  if(hb!==undefined&&hb>l1&&c[l2].l<c[l1].l&&i-l2<=20){const leg=c[hb].h-c[l2].l,rt=(a.h-c[l2].l)/leg;
+    if(leg>0&&rt>=.2&&rt<1)return{d:'S',p1:c[l1].l,p2:c[l2].l,pb:c[hb].h,rt}}
+  return null}
+// ---------- сигнал только на последней закрытой свече ----------
+const RULE='Правило: входим только паттерном от зоны или по структуре (2-й экстремум, откат, паттерн по направлению). Паттерн «посреди графика» не торгуем.';
+function analyze(c){
+  const i=c.length-1,a=c[i],p=c[i-1],P=pats(c,i),Z=allZones(c),tr=trend(c,i);
+  if(!P.length)return{none:'На последней закрытой свече нет паттерна (пин-бар, поглощение, ППР, внутренний бар, фэйки). Ждём.'};
+  const cand=[];
+  for(const[name,d0,det]of P){
+    for(const z of Z){if(!(a.l<=z.hi&&a.h>=z.lo))continue;
+      if(z.type=='S'&&(d0=='B'||d0=='X')&&a.c>=z.lo)cand.push({d:'B',name,det,z});
+      if(z.type=='R'&&(d0=='S'||d0=='X')&&a.c<=z.hi)cand.push({d:'S',name,det,z})}
+    if(tr&&(d0==tr.d||d0=='X'))cand.push({d:tr.d,name,det})}
+  if(!cand.length)return{none:`Есть паттерн «${P.map(x=>x[0]).join(', ')}», но он не у зоны и не в структуре, поэтому не торгуем.`};
+  const b=cand.find(x=>x.z)||cand[0],B=b.d=='B',ts=tr&&tr.d==b.d?tr:null,buf=a.c*5e-4,E=a.c;
+  const SL=B?Math.min(a.l,p.l)-buf:Math.max(a.h,p.h)+buf,R=Math.abs(E-SL),TP=B?E+2*R:E-2*R;
+  const opp=Z.filter(z=>B?(z.type=='R'&&z.lo>E):(z.type=='S'&&z.hi<E)).sort((x,y)=>B?x.lo-y.lo:y.hi-x.hi)[0];
+  const tz=opp?(B?opp.lo:opp.hi):null,rr=tz?Math.abs(tz-E)/R:null,why=[];
+  if(b.z)why.push(`<b>Место.</b> Свеча коснулась ${b.z.type=='S'?'зоны поддержки':'зоны сопротивления'} (${b.z.src}) ${fmt(b.z.lo)}–${fmt(b.z.hi)} и закрылась ${b.z.type=='S'?'не ниже её нижней':'не выше её верхней'} границы, значит зона не пробита.`);
+  if(ts){const up=ts.d=='B';why.push(`<b>Структура ${up?'вверх':'вниз'}.</b> ${up?'2-й максимум':'2-й минимум'} ${fmt(ts.p2)} ${up?'выше':'ниже'} 1-го (${fmt(ts.p1)}), затем откат ${(ts.rt*100).toFixed(0)}% волны без слома ${up?'минимума':'максимума'} ${fmt(ts.pb)}. Входим на откате, не на пике.`)}
+  why.push(`<b>Сигнал.</b> ${b.name} на ${B?'покупку':'продажу'}: ${b.det}.`);
+  why.push(`<b>Направление совпадает</b> с ${b.z?(B?'поддержкой (от неё покупаем)':'сопротивлением (от него продаём)'):'направлением структуры'}${b.z&&ts?' и со структурой':''}, поэтому вход разрешён.`);
+  why.push(`<b>Риск.</b> Стоп ${fmt(SL)} за ${b.name=='Пин-бар'?'шипом':'паттерном'} (агрессивный стоп), тейк 1:2 = ${fmt(TP)}.${tz?` Ближайшая противоположная зона ${fmt(tz)} даёт 1:${rr.toFixed(1)}${rr<2?', это меньше 1:2, будьте осторожны':''}.`:''}`);
+  return{d:b.d,name:b.name,E,SL,TP,tz,rr,why,i}}
+function panel(){const s=S.sig;if(!s)return;
+  $('card').innerHTML=s.none?`<div class="card"><div>${s.none}</div><div class="mt" style="margin-top:6px">${RULE}</div></div>`:
+  `<div class="card ${s.d}"><b class="d">${s.d=='B'?'Покупка':'Продажа'}</b> · ${s.name}<ol>${s.why.map(w=>`<li>${w}</li>`).join('')}</ol>
+  <div class="g"><div>Вход<span>${fmt(s.E)}</span></div><div>Стоп<span>${fmt(s.SL)}</span></div><div>Тейк 1:2<span>${fmt(s.TP)}</span></div><div>До зоны<span>${s.tz?fmt(s.tz):'нет'}</span></div></div></div>`}
+function recalc(){const c=S.C.slice(0,-1);S.sig=c.length>10?analyze(c):{none:'Мало данных.'};panel();draw()}
+// ---------- загрузка ----------
+async function load(){
+  $('st').textContent='загрузка…';
+  try{const keep=!S.first&&S.C.length&&S.left+(S.W-PW)/S.cw>=S.C.length-1;
+    S.C=await kl(S.sym,S.tf);
+    if(S.auto){S.H=await kl(S.sym,'4h');const l=S.C.at(-1).c;S.AZ=zones(S.H.slice(0,-1)).filter(z=>Math.abs((z.lo+z.hi)/2/l-1)<.12)}
+    if(S.first||keep)S.left=S.C.length-(S.W-PW)/S.cw+6;S.first=false;
+    $('st').textContent=`${S.sym}/USDT · ${S.tf} · обновлено ${new Date().toLocaleTimeString('ru')}`;
+  }catch(e){$('st').textContent='Нет данных: '+e.message+'. Добавьте прокси в «Настройках».'}
+  recalc()}
+// ---------- график ----------
+const cv=$('cv'),g=cv.getContext('2d');
+const xi=i=>(i-S.left)*S.cw,iX=x=>x/S.cw+S.left,tI=t=>(t-S.C[0].t)/DUR[S.tf],yp=p=>8+(S.mx-p)/(S.mx-S.mn)*(S.Hh-32),pY=y=>S.mx-(y-8)/(S.Hh-32)*(S.mx-S.mn);
+const tAt=x=>S.C[0].t+Math.floor(iX(x))*DUR[S.tf];
+function draw(){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,Ht=cv.clientHeight;cv.width=W*dpr;cv.height=Ht*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  S.W=W;S.Hh=Ht;const c=S.C,Wp=W-PW;if(!c.length)return;
+  const i0=Math.max(0,Math.floor(S.left)),i1=Math.min(c.length-1,Math.ceil(S.left+Wp/S.cw));let mx=-1e18,mn=1e18;
+  for(let i=i0;i<=i1;i++){mx=Math.max(mx,c[i].h);mn=Math.min(mn,c[i].l)}
+  if(mx<mn){mx=c.at(-1).h;mn=c.at(-1).l}const pd=(mx-mn)*.08||1;S.mx=mx+pd;S.mn=mn-pd;
+  g.font='11px system-ui';g.textAlign='left';
+  for(let q=0;q<=5;q++){const p=S.mn+(S.mx-S.mn)*q/5,y=yp(p);g.strokeStyle='#1d2d3b';g.beginPath();g.moveTo(0,y);g.lineTo(Wp,y);g.stroke();g.fillStyle='#8a9cab';g.fillText(fmt(p),Wp+4,y+4)}
+  g.textAlign='center';for(let x=40;x<Wp-20;x+=95){const k=c[Math.max(0,Math.min(c.length-1,Math.floor(iX(x))))],d=new Date(k.t);
+    g.fillStyle='#8a9cab';g.fillText(S.tf=='1d'?d.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'}):d.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}),x,Ht-6)}
+  g.save();g.beginPath();g.rect(0,0,Wp,Ht-18);g.clip();
+  if(S.auto)for(const z of S.AZ){g.fillStyle=z.type=='S'?'rgba(47,184,160,.10)':'rgba(232,101,79,.10)';g.fillRect(0,yp(z.hi),Wp,Math.max(2,yp(z.lo)-yp(z.hi)))}
+  const zr=(d,sel)=>{const lo=Math.min(d.p1,d.p2),hi=Math.max(d.p1,d.p2),x=xi(tI(d.t1)),col=d.k=='S'?'47,184,160':'232,101,79';
+    g.fillStyle=`rgba(${col},.22)`;g.fillRect(x,yp(hi),Wp-x,yp(lo)-yp(hi));g.strokeStyle=`rgb(${col})`;g.lineWidth=sel?2:1;g.strokeRect(x,yp(hi),Wp-x,yp(lo)-yp(hi));g.lineWidth=1};
+  for(const z of DR)if(z.k!='L')zr(z,0);
+  c.forEach((k,i)=>{if(i<i0||i>i1)return;const x=xi(i+.5),col=k.c>=k.o?'#2fb8a0':'#e8654f';g.strokeStyle=g.fillStyle=col;
+    g.beginPath();g.moveTo(x,yp(k.h));g.lineTo(x,yp(k.l));g.stroke();const t=yp(Math.max(k.o,k.c)),b=yp(Math.min(k.o,k.c));g.fillRect(x-S.cw*.35,t,S.cw*.7,Math.max(1,b-t))});
+  for(const d of DR)if(d.k=='L'){g.strokeStyle='#e8a33d';g.lineWidth=2;g.beginPath();g.moveTo(xi(tI(d.t1)+.5),yp(d.p1));g.lineTo(xi(tI(d.t2)+.5),yp(d.p2));g.stroke();g.lineWidth=1}
+  const s=S.sig;if(s&&!s.none){const n=c.length-2,x=xi(n+.5);g.strokeStyle='#e6edf2';g.strokeRect(x-S.cw*.7,yp(c[n].h)-4,S.cw*1.4,yp(c[n].l)-yp(c[n].h)+8);
+    g.setLineDash([5,4]);g.textAlign='left';for(const[p,col,l]of[[s.E,'#e6edf2','вход'],[s.SL,'#e8654f','стоп'],[s.TP,'#2fb8a0','тейк']]){g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,yp(p));g.lineTo(Wp,yp(p));g.stroke();g.fillText(l+' '+fmt(p),Math.max(x+6,Wp-110),yp(p)-4)}g.setLineDash([])}
+  if(S.sel>=0&&DR[S.sel]){const d=DR[S.sel];g.setLineDash([4,3]);g.strokeStyle='#fff';
+    if(d.k=='L'){for(const[t,p]of[[d.t1,d.p1],[d.t2,d.p2]]){g.beginPath();g.arc(xi(tI(t)+.5),yp(p),6,0,7);g.stroke()}}else{const x=xi(tI(d.t1));g.strokeRect(x,yp(Math.max(d.p1,d.p2)),Wp-x,Math.abs(yp(d.p1)-yp(d.p2)))}g.setLineDash([])}
+  if(S.pre){const q=S.pre;g.setLineDash([4,3]);if(q.k=='L'){g.strokeStyle='#e8a33d';g.beginPath();g.moveTo(q.x0,q.y0);g.lineTo(q.x1,q.y1);g.stroke()}
+    else{g.fillStyle=q.k=='S'?'rgba(47,184,160,.25)':'rgba(232,101,79,.25)';g.fillRect(q.x0,q.y0,Wp-q.x0,q.y1-q.y0);g.strokeStyle='#fff';g.strokeRect(q.x0,q.y0,Wp-q.x0,q.y1-q.y0)}g.setLineDash([])}
+  if(S.cur){g.setLineDash([3,3]);g.strokeStyle='#8a9cab';g.beginPath();g.moveTo(S.cur.x,0);g.lineTo(S.cur.x,Ht-18);g.moveTo(0,S.cur.y);g.lineTo(Wp,S.cur.y);g.stroke();g.setLineDash([])}
+  g.restore();
+  if(S.cur){const p=pY(S.cur.y);g.fillStyle='#e8a33d';g.fillRect(Wp,S.cur.y-9,PW,18);g.fillStyle='#14202b';g.textAlign='left';g.fillText(fmt(p),Wp+3,S.cur.y+4);
+    const k=c[Math.max(0,Math.min(c.length-1,Math.floor(iX(S.cur.x))))];g.fillStyle='#e8a33d';g.fillRect(Math.min(Math.max(S.cur.x-45,0),Wp-90),Ht-18,90,16);g.fillStyle='#14202b';g.textAlign='center';
+    g.fillText(new Date(k.t).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),Math.min(Math.max(S.cur.x,45),Wp-45),Ht-6)}
+}
+const clampL=()=>{S.left=Math.max(-15,Math.min(S.C.length-4,S.left))};
+function segD(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+function hit(x,y){for(let k=DR.length-1;k>=0;k--){const d=DR[k];
+  if(d.k=='L'){if(segD(x,y,xi(tI(d.t1)+.5),yp(d.p1),xi(tI(d.t2)+.5),yp(d.p2))<14)return k}
+  else if(x>=xi(tI(d.t1))&&x<=S.W-PW&&y>=yp(Math.max(d.p1,d.p2))&&y<=yp(Math.min(d.p1,d.p2)))return k}return -1}
+const P=new Map();let dr=null,pi=null;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY]);
+  if(P.size==2){const[a,b]=[...P.values()];const cx=(a[0]+b[0])/2;pi={d:Math.hypot(a[0]-b[0],a[1]-b[1]),cw:S.cw,ai:iX(cx)};dr=null;S.pre=null;return}
+  const x=e.offsetX,y=e.offsetY;dr=S.tool=='hand'?{m:'pan',x0:x,y0:y,l0:S.left,mv:0}:{m:'draw',x0:x,y0:y};if(dr.m=='draw')S.cur=null};
+cv.onpointermove=e=>{if(!P.has(e.pointerId)){if(e.pointerType=='mouse'&&S.tool=='hand'){S.cur={x:e.offsetX,y:e.offsetY};draw()}return}
+  P.set(e.pointerId,[e.offsetX,e.offsetY]);
+  if(pi&&P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),cx=(a[0]+b[0])/2;S.cw=Math.max(2.5,Math.min(40,pi.cw*d/pi.d));S.left=pi.ai-cx/S.cw;clampL();draw();return}
+  if(!dr)return;const x=e.offsetX,y=e.offsetY;
+  if(dr.m=='pan'){if(Math.abs(x-dr.x0)>4||Math.abs(y-dr.y0)>4)dr.mv=1;if(dr.mv){S.cur=null;S.left=dr.l0-(x-dr.x0)/S.cw;clampL();draw()}}
+  else{S.pre={k:S.tool,x0:dr.x0,y0:dr.y0,x1:Math.min(x,S.W-PW),y1:y};draw()}};
+cv.onpointerup=cv.onpointercancel=e=>{P.delete(e.pointerId);if(P.size<2)pi=null;if(!dr)return;const q=S.pre;
+  if(dr.m=='pan'&&!dr.mv){const k=hit(dr.x0,dr.y0);S.sel=k;S.cur=k<0?{x:dr.x0,y:dr.y0}:null;draw()}
+  else if(dr.m=='draw'&&q){const k=S.tool,ok=k=='L'?Math.hypot(q.x1-q.x0,q.y1-q.y0)>12:Math.abs(q.y1-q.y0)>6;
+    if(ok){DR.push(k=='L'?{k,t1:tAt(q.x0),p1:pY(q.y0),t2:tAt(q.x1),p2:pY(q.y1)}:{k,t1:tAt(q.x0),p1:pY(q.y0),p2:pY(q.y1)});svDR();S.sel=DR.length-1;S.tool='hand';ui()}
+    S.pre=null;recalc()}
+  dr=null};
+cv.addEventListener('wheel',e=>{e.preventDefault();const ai=iX(e.offsetX);S.cw=Math.max(2.5,Math.min(40,S.cw*(e.deltaY<0?1.12:.89)));S.left=ai-e.offsetX/S.cw;clampL();draw()},{passive:false});
+addEventListener('resize',draw);
+// ---------- кнопки ----------
+const B1=[['sym','BTC','BTC'],['sym','ETH','ETH'],['sym','SOL','SOL'],['tf','15m','15м'],['tf','1h','1ч'],['tf','4h','4ч'],['tf','1d','1д']],T=[['hand','Рука'],['S','Поддержка'],['R','Сопротивление'],['L','Линия']];
+function ui(){$('b1').innerHTML=B1.map(([k,v,l])=>`<button data-k="${k}" data-v="${v}" class="${S[k]==v?'on':''}">${l}</button>`).join('')+'<span class="sp"></span><button id="rf">Обновить</button>';
+  $('b2').innerHTML=T.map(([v,l])=>`<button data-k="tool" data-v="${v}" class="t${v} ${S.tool==v?'on':''}">${l}</button>`).join('')+`<button id="del">Удалить</button><button id="clr">Очистить</button><button id="au" class="${S.auto?'on':''}">Авто-зоны</button>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){const k=b.dataset.k,v=b.dataset.v;S[k]=v;S.cur=null;S.pre=null;
+    if(k=='sym'){DR=ldDR();S.sel=-1}if(k=='sym'||k=='tf'){S.first=true;S.C=[];S.cw=8;load()}ui();return}
+  if(b.id=='rf')load();
+  if(b.id=='del'){if(S.sel>=0){DR.splice(S.sel,1);S.sel=-1;svDR();recalc()}else alert('Сначала коснитесь рисунка на графике (инструмент «Рука»), потом нажмите «Удалить».')}
+  if(b.id=='clr'&&DR.length&&confirm('Удалить все ваши зоны и линии для '+S.sym+'?')){DR=[];S.sel=-1;svDR();recalc()}
+  if(b.id=='au'){S.auto=!S.auto;ui();load()}});
+ui();load();setInterval(()=>{if(!dr&&!pi)load()},60000);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
