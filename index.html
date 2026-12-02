@@ -1,49 +1,55 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14202b"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zones">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
 <title>Zones</title>
 <style>
-:root{--bg:#14202b;--pn:#1c2b38;--tx:#e6edf2;--mt:#8a9cab;--up:#2fb8a0;--dn:#e8654f;--ac:#e8a33d}
+:root{--bg:#000;--pn:#111;--tx:#fff;--mt:#8c8c8c;--bd:#2a2a2a}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif}
-body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);max-width:760px;margin:auto}
-.bar{display:flex;gap:5px;padding:6px 8px;flex-wrap:wrap;align-items:center}
-button{background:var(--pn);color:var(--mt);border:1px solid #2b3d4d;border-radius:8px;padding:7px 10px;font:inherit;font-size:14px}
-button.on{color:var(--bg);background:var(--ac);border-color:var(--ac)}
-button.tS.on{background:var(--up);border-color:var(--up)}button.tR.on{background:var(--dn);border-color:var(--dn)}
-.sp{flex:1}.st{color:var(--mt);font-size:12px;padding:2px 10px}
-canvas{width:100%;height:58vh;min-height:320px;display:block;touch-action:none;background:#101b25}
-.card{margin:8px;padding:12px;background:var(--pn);border-radius:10px;border-left:4px solid var(--mt)}
-.card.B{border-color:var(--up)}.card.S{border-color:var(--dn)}.card b{font-size:17px}
-.card ol{margin:8px 0;padding-left:20px;font-size:14px}.card li{margin:5px 0}
-.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g div{font-size:12px;color:var(--mt)}.g span{display:block;color:var(--tx);font-size:14px}
-.B .d{color:var(--up)}.S .d{color:var(--dn)}.mt{color:var(--mt);font-size:13px}
-input{width:100%;background:var(--pn);color:var(--tx);border:1px solid #2b3d4d;border-radius:8px;padding:8px;font:inherit}
-small{color:var(--mt);display:block;padding:10px;font-size:11px}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);max-width:820px;margin:auto}
+button{background:var(--pn);color:var(--mt);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+button.on{color:#000;background:#fff;border-color:#fff}
+#top{display:flex;gap:5px;padding:6px 8px;align-items:center}#top .sp{flex:1}
+#nb{padding:0 8px}#nb button{width:100%;margin-bottom:6px;color:#fff}
+#main{display:flex}#side{display:flex;flex-direction:column;gap:5px;padding:0 6px 0 8px;width:62px}
+#side hr{border:0;border-top:1px solid var(--bd);width:100%;margin:4px 0}#side button{padding:10px 0;width:100%}
+#wrap{position:relative;flex:1;min-width:0}canvas{width:100%;height:56vh;min-height:320px;display:block;touch-action:none;background:#000;border:1px solid var(--bd);border-radius:8px}
+#lb{position:absolute;left:8px;top:6px;font-size:12px;color:var(--mt);pointer-events:none}
+#dl{position:absolute;display:none;background:#fff;color:#000;border-color:#fff;padding:5px 10px;font-size:13px}
+.card{margin:8px;padding:12px;background:var(--pn);border:1px solid var(--bd);border-left:4px solid #555;border-radius:10px}
+.card.B,.card.S{border-left-color:#fff}.card b.d{font-size:17px}
+.card ol{margin:8px 0;padding-left:20px;font-size:14px}.card li{margin:5px 0}.mt{color:var(--mt);font-size:13px}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g div{font-size:12px;color:var(--mt)}.g span{display:block;color:#fff;font-size:14px}
+#chat{margin:8px;border:1px solid var(--bd);border-radius:10px;background:var(--pn)}
+#msgs{max-height:260px;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+.m{padding:7px 10px;border-radius:10px;max-width:88%;font-size:14px;white-space:pre-wrap}.m.u{align-self:flex-end;background:#fff;color:#000}.m.a{background:#1d1d1d}
+#chat .in{display:flex;gap:6px;padding:8px;border-top:1px solid var(--bd)}
+input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid var(--bd);border-radius:8px;padding:9px;font:inherit}
+#set{margin:8px;padding:10px;background:var(--pn);border:1px solid var(--bd);border-radius:10px}#set label{display:block;margin:6px 0 3px}#set input{width:100%}
+#toast{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));background:#fff;color:#000;padding:12px;border-radius:10px;display:none;z-index:9;font-weight:600}
 </style></head><body>
-<div class="bar" id="b1"></div><div class="bar" id="b2"></div>
-<canvas id="cv"></canvas><div class="st" id="st">загрузка…</div><div id="card"></div>
-<details style="padding:10px"><summary class="mt">Настройки</summary>
-<p class="mt">Адрес прокси (если данные не грузятся напрямую):</p>
-<input id="px" placeholder="https://ваш-воркер.workers.dev/?url="></details>
-<small>Приложение показывает сигналы по правилам зон и структур, это не прогноз и не финансовая рекомендация. Решение и риск остаются за вами.</small>
+<div id="top"></div><div id="nb"></div>
+<div id="main"><div id="side"></div><div id="wrap"><canvas id="cv"></canvas><div id="lb"></div><button id="dl">Удалить</button></div></div>
+<div id="card"></div>
+<div id="chat"><div id="msgs"></div><div class="in"><input id="q" placeholder="Спросите про сделку…"><button id="send">Отправить</button></div></div>
+<div id="set" hidden><label class="mt">Прокси для данных BingX</label><input id="px" placeholder="https://…workers.dev/?url=">
+<label class="mt">Адрес ИИ-ассистента</label><input id="ai" placeholder="https://…workers.dev/"></div>
+<div id="toast"></div>
 <script>
-const $=id=>document.getElementById(id),DUR={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5},PW=50;
+const $=id=>document.getElementById(id),DUR={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5},TFL={'15m':'15м','1h':'1ч','4h':'4ч','1d':'1д'},SYMS=['BTC','ETH','SOL'],PW=50;
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const S={sym:'BTC',tf:'15m',tool:'hand',auto:false,cw:8,left:0,C:[],H:[],AZ:[],sel:-1,cur:null,pre:null,W:360,Hh:400,mn:0,mx:1,sig:null,first:true};
-const ldDR=()=>{try{return JSON.parse(ls.get('dr_'+S.sym)||'[]')}catch(e){return[]}};
-let DR=ldDR();const svDR=()=>ls.set('dr_'+S.sym,JSON.stringify(DR));
-$('px').value=ls.get('px');$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};
+const ldDR=s=>{try{return JSON.parse(ls.get('dr_'+s)||'[]').map(d=>d.k=='L'?d:{...d,k:'Z'})}catch(e){return[]}};
+const S={sym:'BTC',tf:'15m',tool:'hand',auto:false,cw:8,left:0,vs:1,vo:0,C:[],H:[],AZ:[],sel:-1,cur:null,pre:null,W:360,Hh:400,mn:0,mx:1,sig:null,first:true,err:''};
+let DR=ldDR(S.sym);const svDR=()=>ls.set('dr_'+S.sym,JSON.stringify(DR));
+$('px').value=ls.get('px');$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};$('ai').value=ls.get('ai');$('ai').onchange=e=>ls.set('ai',e.target.value.trim());
 async function kl(sym,iv){
   const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=500`,px=ls.get('px');
   let r;try{r=await fetch(u)}catch(e){if(!px)throw e;r=await fetch(px+encodeURIComponent(u))}
   const j=await r.json();if(!j.data)throw new Error(j.msg||'нет данных');
-  return j.data.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close})).sort((a,b)=>a.t-b.t);
-}
-const fmt=x=>x>=100?x.toFixed(1):x>=1?x.toFixed(3):x.toFixed(5);
-// ---------- авто-зоны (по желанию): open/close + дальний шип, 4ч ----------
+  return j.data.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close})).sort((a,b)=>a.t-b.t)}
+const fmt=x=>x>=100?x.toFixed(1):x>=1?x.toFixed(3):x.toFixed(5),strip=h=>h.replace(/<[^>]+>/g,'');
 function zones(c){const n=3,Z=[];
   for(let i=n;i<c.length-n;i++){const k=c[i];let H=1,L=1;
     for(let j=1;j<=n;j++){if(c[i-j].h>=k.h||c[i+j].h>k.h)H=0;if(c[i-j].l<=k.l||c[i+j].l<k.l)L=0}
@@ -52,12 +58,6 @@ function zones(c){const n=3,Z=[];
   for(const z of Z){const m=M.find(x=>x.type===z.type&&z.lo<=x.hi&&z.hi>=x.lo);
     if(m){m.lo=Math.min(m.lo,z.lo);m.hi=Math.max(m.hi,z.hi);m.i=Math.max(m.i,z.i)}else M.push({...z})}
   return M.filter(z=>{for(let j=z.i+1;j<c.length;j++){if(z.type=='R'&&c[j].c>z.hi)return 0;if(z.type=='S'&&c[j].c<z.lo)return 0}return 1})}
-function allZones(c){const Z=[];
-  for(const d of DR){if(d.k=='L')continue;const lo=Math.min(d.p1,d.p2),hi=Math.max(d.p1,d.p2);let br=0;
-    for(const k of c){if(k.t<=d.t1)continue;if((d.k=='S'&&k.c<lo)||(d.k=='R'&&k.c>hi)){br=1;break}}
-    if(!br&&d.t1<=c.at(-1).t)Z.push({type:d.k,lo,hi,src:'ваша зона'})}
-  if(S.auto)for(const z of S.AZ)Z.push({...z,src:'авто-зона 4ч'});return Z}
-// ---------- паттерны (с картинки) ----------
 function pats(c,i){const a=c[i],p=c[i-1],r=[],body=Math.abs(a.c-a.o)||1e-9,up=a.h-Math.max(a.o,a.c),dn=Math.min(a.o,a.c)-a.l;
   if(up>=2*body&&up>=2*dn)r.push(['Пин-бар','S',`верхний шип в ${(up/body).toFixed(1)}× больше тела и больше нижнего шипа`]);
   if(dn>=2*body&&dn>=2*up)r.push(['Пин-бар','B',`нижний шип в ${(dn/body).toFixed(1)}× больше тела и больше верхнего шипа`]);
@@ -70,124 +70,161 @@ function pats(c,i){const a=c[i],p=c[i-1],r=[],body=Math.abs(a.c-a.o)||1e-9,up=a.
     if(a.h>p.h&&a.c<p.h)r.push(['Фэйки','S','ложный прокол максимума внутреннего бара и возврат под него']);
     if(a.l<p.l&&a.c>p.l)r.push(['Фэйки','B','ложный прокол минимума внутреннего бара и возврат над него'])}}
   return r}
-// ---------- структура: 1-й экстремум, 1-й откат, 2-й экстремум дальше, затем откат ----------
 function swings(c,end){const H=[],L=[];for(let j=2;j<=end-2;j++){let h=1,l=1;
   for(let q=1;q<=2;q++){if(c[j-q].h>=c[j].h||c[j+q].h>c[j].h)h=0;if(c[j-q].l<=c[j].l||c[j+q].l<c[j].l)l=0}
   if(h)H.push(j);if(l)L.push(j)}return{H,L}}
 function trend(c,i){const{H,L}=swings(c,i),a=c[i];if(H.length<2||L.length<2)return null;
-  const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2);
-  const lb=L.filter(j=>j<h2).at(-1);
+  const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2),lb=L.filter(j=>j<h2).at(-1);
   if(lb!==undefined&&lb>h1&&c[h2].h>c[h1].h&&i-h2<=20){const leg=c[h2].h-c[lb].l,rt=(c[h2].h-a.l)/leg;
     if(leg>0&&rt>=.2&&rt<1)return{d:'B',p1:c[h1].h,p2:c[h2].h,pb:c[lb].l,rt}}
   const hb=H.filter(j=>j<l2).at(-1);
   if(hb!==undefined&&hb>l1&&c[l2].l<c[l1].l&&i-l2<=20){const leg=c[hb].h-c[l2].l,rt=(a.h-c[l2].l)/leg;
     if(leg>0&&rt>=.2&&rt<1)return{d:'S',p1:c[l1].l,p2:c[l2].l,pb:c[hb].h,rt}}
   return null}
-// ---------- сигнал только на последней закрытой свече ----------
-const RULE='Правило: входим только паттерном от зоны или по структуре (2-й экстремум, откат, паттерн по направлению). Паттерн «посреди графика» не торгуем.';
-function analyze(c){
-  const i=c.length-1,a=c[i],p=c[i-1],P=pats(c,i),Z=allZones(c),tr=trend(c,i);
-  if(!P.length)return{none:'На последней закрытой свече нет паттерна (пин-бар, поглощение, ППР, внутренний бар, фэйки). Ждём.'};
+function analyze(c,dr,auto,az){
+  const i=c.length-1,a=c[i],p=c[i-1],P=pats(c,i),tr=trend(c,i);
+  const Z=dr.filter(d=>d.k=='Z'&&d.t1<=a.t).map(d=>({lo:Math.min(d.p1,d.p2),hi:Math.max(d.p1,d.p2),src:'ваша зона'}));
+  if(auto)for(const z of az)Z.push({...z,src:'авто-зона 4ч'});
+  if(!P.length)return{none:'На последней закрытой свече нет паттерна. Ждём.'};
   const cand=[];
   for(const[name,d0,det]of P){
-    for(const z of Z){if(!(a.l<=z.hi&&a.h>=z.lo))continue;
-      if(z.type=='S'&&(d0=='B'||d0=='X')&&a.c>=z.lo)cand.push({d:'B',name,det,z});
-      if(z.type=='R'&&(d0=='S'||d0=='X')&&a.c<=z.hi)cand.push({d:'S',name,det,z})}
+    for(const z of Z){if(!(a.l<=z.hi&&a.h>=z.lo))continue;const ty=z.type||(p.c>=(z.lo+z.hi)/2?'S':'R');
+      if(ty=='S'&&(d0=='B'||d0=='X')&&a.c>=z.lo)cand.push({d:'B',name,det,z,ty});
+      if(ty=='R'&&(d0=='S'||d0=='X')&&a.c<=z.hi)cand.push({d:'S',name,det,z,ty})}
     if(tr&&(d0==tr.d||d0=='X'))cand.push({d:tr.d,name,det})}
   if(!cand.length)return{none:`Есть паттерн «${P.map(x=>x[0]).join(', ')}», но он не у зоны и не в структуре, поэтому не торгуем.`};
   const b=cand.find(x=>x.z)||cand[0],B=b.d=='B',ts=tr&&tr.d==b.d?tr:null,buf=a.c*5e-4,E=a.c;
   const SL=B?Math.min(a.l,p.l)-buf:Math.max(a.h,p.h)+buf,R=Math.abs(E-SL),TP=B?E+2*R:E-2*R;
-  const opp=Z.filter(z=>B?(z.type=='R'&&z.lo>E):(z.type=='S'&&z.hi<E)).sort((x,y)=>B?x.lo-y.lo:y.hi-x.hi)[0];
+  const opp=Z.filter(z=>B?z.lo>E:z.hi<E).sort((x,y)=>B?x.lo-y.lo:y.hi-x.hi)[0];
   const tz=opp?(B?opp.lo:opp.hi):null,rr=tz?Math.abs(tz-E)/R:null,why=[];
-  if(b.z)why.push(`<b>Место.</b> Свеча коснулась ${b.z.type=='S'?'зоны поддержки':'зоны сопротивления'} (${b.z.src}) ${fmt(b.z.lo)}–${fmt(b.z.hi)} и закрылась ${b.z.type=='S'?'не ниже её нижней':'не выше её верхней'} границы, значит зона не пробита.`);
+  if(b.z)why.push(`<b>Место.</b> Свеча коснулась зоны ${fmt(b.z.lo)}–${fmt(b.z.hi)} (${b.z.src}). Цена пришла ${b.ty=='S'?'сверху, зона работает как поддержка, от неё покупаем':'снизу, зона работает как сопротивление, от неё продаём'}. Закрытие ${b.ty=='S'?'не ниже нижней':'не выше верхней'} границы, зона удержалась.`);
   if(ts){const up=ts.d=='B';why.push(`<b>Структура ${up?'вверх':'вниз'}.</b> ${up?'2-й максимум':'2-й минимум'} ${fmt(ts.p2)} ${up?'выше':'ниже'} 1-го (${fmt(ts.p1)}), затем откат ${(ts.rt*100).toFixed(0)}% волны без слома ${up?'минимума':'максимума'} ${fmt(ts.pb)}. Входим на откате, не на пике.`)}
   why.push(`<b>Сигнал.</b> ${b.name} на ${B?'покупку':'продажу'}: ${b.det}.`);
-  why.push(`<b>Направление совпадает</b> с ${b.z?(B?'поддержкой (от неё покупаем)':'сопротивлением (от него продаём)'):'направлением структуры'}${b.z&&ts?' и со структурой':''}, поэтому вход разрешён.`);
-  why.push(`<b>Риск.</b> Стоп ${fmt(SL)} за ${b.name=='Пин-бар'?'шипом':'паттерном'} (агрессивный стоп), тейк 1:2 = ${fmt(TP)}.${tz?` Ближайшая противоположная зона ${fmt(tz)} даёт 1:${rr.toFixed(1)}${rr<2?', это меньше 1:2, будьте осторожны':''}.`:''}`);
+  why.push(`<b>Направление совпадает</b> с ${b.z?(B?'поддержкой':'сопротивлением'):'направлением структуры'}${b.z&&ts?' и со структурой':''}, поэтому вход разрешён.`);
+  why.push(`<b>Риск.</b> Стоп ${fmt(SL)} за ${b.name=='Пин-бар'?'шипом':'паттерном'}, тейк 1:2 = ${fmt(TP)}.${tz?` Ближайшая зона ${fmt(tz)} даёт 1:${rr.toFixed(1)}${rr<2?', это меньше 1:2, осторожно':''}.`:''}`);
   return{d:b.d,name:b.name,E,SL,TP,tz,rr,why,i}}
 function panel(){const s=S.sig;if(!s)return;
-  $('card').innerHTML=s.none?`<div class="card"><div>${s.none}</div><div class="mt" style="margin-top:6px">${RULE}</div></div>`:
-  `<div class="card ${s.d}"><b class="d">${s.d=='B'?'Покупка':'Продажа'}</b> · ${s.name}<ol>${s.why.map(w=>`<li>${w}</li>`).join('')}</ol>
+  $('card').innerHTML=s.none?`<div class="card mt">${s.none}</div>`:
+  `<div class="card ${s.d}"><b class="d">${s.d=='B'?'▲ Покупка':'▼ Продажа'}</b> · ${s.name} · ${S.sym} ${TFL[S.tf]}<ol>${s.why.map(w=>`<li>${w}</li>`).join('')}</ol>
   <div class="g"><div>Вход<span>${fmt(s.E)}</span></div><div>Стоп<span>${fmt(s.SL)}</span></div><div>Тейк 1:2<span>${fmt(s.TP)}</span></div><div>До зоны<span>${s.tz?fmt(s.tz):'нет'}</span></div></div></div>`}
-function recalc(){const c=S.C.slice(0,-1);S.sig=c.length>10?analyze(c):{none:'Мало данных.'};panel();draw()}
+// ---------- уведомления ----------
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',8000);navigator.vibrate&&navigator.vibrate([200,100,200])}
+function notify(sym,s,c){const key=`${sym}|${S.tf}|${c.at(-2).t}|${s.d}`,seen=ls.get('seen');if(seen==key||seen.split(',').includes(key))return;
+  if(Date.now()-(c.at(-2).t+DUR[S.tf])>1.5*DUR[S.tf]){return}
+  ls.set('seen',(seen?seen.split(',').slice(-20).join(',')+',':'')+key);
+  const title=`${s.d=='B'?'▲ Покупка':'▼ Продажа'} ${sym} ${TFL[S.tf]}`,body=`${s.name}. Вход ${fmt(s.E)}, стоп ${fmt(s.SL)}, тейк ${fmt(s.TP)}`;toast(title+'\n'+body);
+  if('Notification'in window&&Notification.permission=='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',tag:key,vibrate:[200,100,200]})).catch(()=>{})}
+function nbar(){const n=$('nb');n.innerHTML='';if('Notification'in window&&Notification.permission=='default'){const b=document.createElement('button');b.textContent='Включить уведомления о входах';
+  b.onclick=()=>Notification.requestPermission().then(nbar);n.append(b)}}
+async function watch(){for(const sym of SYMS){if(sym==S.sym)continue;try{const c=await kl(sym,S.tf);if(c.length<12)continue;const s=analyze(c.slice(0,-1),ldDR(sym),false,[]);if(!s.none)notify(sym,s,c)}catch(e){}}}
 // ---------- загрузка ----------
+function recalc(){const c=S.C.slice(0,-1);S.sig=c.length>10?analyze(c,DR,S.auto,S.AZ):{none:'Мало данных.'};if(!S.sig.none)notify(S.sym,S.sig,S.C);panel();draw()}
 async function load(){
-  $('st').textContent='загрузка…';
-  try{const keep=!S.first&&S.C.length&&S.left+(S.W-PW)/S.cw>=S.C.length-1;
-    S.C=await kl(S.sym,S.tf);
+  S.err='';
+  try{const keep=!S.first&&S.C.length&&S.left+(S.W-PW)/S.cw>=S.C.length-1;S.C=await kl(S.sym,S.tf);
     if(S.auto){S.H=await kl(S.sym,'4h');const l=S.C.at(-1).c;S.AZ=zones(S.H.slice(0,-1)).filter(z=>Math.abs((z.lo+z.hi)/2/l-1)<.12)}
-    if(S.first||keep)S.left=S.C.length-(S.W-PW)/S.cw+6;S.first=false;
-    $('st').textContent=`${S.sym}/USDT · ${S.tf} · обновлено ${new Date().toLocaleTimeString('ru')}`;
-  }catch(e){$('st').textContent='Нет данных: '+e.message+'. Добавьте прокси в «Настройках».'}
-  recalc()}
+    if(S.first||keep)S.left=S.C.length-(S.W-PW)/S.cw+6;S.first=false}
+  catch(e){S.err='Нет данных: '+e.message+' (добавьте прокси в ⚙)'}
+  recalc();watch()}
 // ---------- график ----------
 const cv=$('cv'),g=cv.getContext('2d');
-const xi=i=>(i-S.left)*S.cw,iX=x=>x/S.cw+S.left,tI=t=>(t-S.C[0].t)/DUR[S.tf],yp=p=>8+(S.mx-p)/(S.mx-S.mn)*(S.Hh-32),pY=y=>S.mx-(y-8)/(S.Hh-32)*(S.mx-S.mn);
-const tAt=x=>S.C[0].t+Math.floor(iX(x))*DUR[S.tf];
+const xi=i=>(i-S.left)*S.cw,iX=x=>x/S.cw+S.left,tI=t=>(t-S.C[0].t)/DUR[S.tf],yp=p=>8+(S.mx-p)/(S.mx-S.mn)*(S.Hh-32),pY=y=>S.mx-(y-8)/(S.Hh-32)*(S.mx-S.mn),tAt=x=>S.C[0].t+Math.floor(iX(x))*DUR[S.tf];
 function draw(){
   const dpr=devicePixelRatio||1,W=cv.clientWidth,Ht=cv.clientHeight;cv.width=W*dpr;cv.height=Ht*dpr;g.setTransform(dpr,0,0,dpr,0,0);
-  S.W=W;S.Hh=Ht;const c=S.C,Wp=W-PW;if(!c.length)return;
+  S.W=W;S.Hh=Ht;const c=S.C,Wp=W-PW;$('lb').textContent=S.err||`${S.sym}/USDT · ${TFL[S.tf]}`;if(!c.length)return;
   const i0=Math.max(0,Math.floor(S.left)),i1=Math.min(c.length-1,Math.ceil(S.left+Wp/S.cw));let mx=-1e18,mn=1e18;
   for(let i=i0;i<=i1;i++){mx=Math.max(mx,c[i].h);mn=Math.min(mn,c[i].l)}
-  if(mx<mn){mx=c.at(-1).h;mn=c.at(-1).l}const pd=(mx-mn)*.08||1;S.mx=mx+pd;S.mn=mn-pd;
+  if(mx<mn){mx=c.at(-1).h;mn=c.at(-1).l}const pd=(mx-mn)*.08||1,mid=(mx+mn)/2+S.vo,half=(mx-mn+2*pd)/2/S.vs;S.mx=mid+half;S.mn=mid-half;
   g.font='11px system-ui';g.textAlign='left';
-  for(let q=0;q<=5;q++){const p=S.mn+(S.mx-S.mn)*q/5,y=yp(p);g.strokeStyle='#1d2d3b';g.beginPath();g.moveTo(0,y);g.lineTo(Wp,y);g.stroke();g.fillStyle='#8a9cab';g.fillText(fmt(p),Wp+4,y+4)}
+  for(let q=0;q<=5;q++){const p=S.mn+(S.mx-S.mn)*q/5,y=yp(p);g.strokeStyle='#1c1c1c';g.beginPath();g.moveTo(0,y);g.lineTo(Wp,y);g.stroke();g.fillStyle='#8c8c8c';g.fillText(fmt(p),Wp+4,y+4)}
   g.textAlign='center';for(let x=40;x<Wp-20;x+=95){const k=c[Math.max(0,Math.min(c.length-1,Math.floor(iX(x))))],d=new Date(k.t);
-    g.fillStyle='#8a9cab';g.fillText(S.tf=='1d'?d.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'}):d.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}),x,Ht-6)}
+    g.fillStyle='#8c8c8c';g.fillText(S.tf=='1d'?d.toLocaleDateString('ru',{day:'2-digit',month:'2-digit'}):d.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}),x,Ht-6)}
   g.save();g.beginPath();g.rect(0,0,Wp,Ht-18);g.clip();
-  if(S.auto)for(const z of S.AZ){g.fillStyle=z.type=='S'?'rgba(47,184,160,.10)':'rgba(232,101,79,.10)';g.fillRect(0,yp(z.hi),Wp,Math.max(2,yp(z.lo)-yp(z.hi)))}
-  const zr=(d,sel)=>{const lo=Math.min(d.p1,d.p2),hi=Math.max(d.p1,d.p2),x=xi(tI(d.t1)),col=d.k=='S'?'47,184,160':'232,101,79';
-    g.fillStyle=`rgba(${col},.22)`;g.fillRect(x,yp(hi),Wp-x,yp(lo)-yp(hi));g.strokeStyle=`rgb(${col})`;g.lineWidth=sel?2:1;g.strokeRect(x,yp(hi),Wp-x,yp(lo)-yp(hi));g.lineWidth=1};
-  for(const z of DR)if(z.k!='L')zr(z,0);
-  c.forEach((k,i)=>{if(i<i0||i>i1)return;const x=xi(i+.5),col=k.c>=k.o?'#2fb8a0':'#e8654f';g.strokeStyle=g.fillStyle=col;
-    g.beginPath();g.moveTo(x,yp(k.h));g.lineTo(x,yp(k.l));g.stroke();const t=yp(Math.max(k.o,k.c)),b=yp(Math.min(k.o,k.c));g.fillRect(x-S.cw*.35,t,S.cw*.7,Math.max(1,b-t))});
-  for(const d of DR)if(d.k=='L'){g.strokeStyle='#e8a33d';g.lineWidth=2;g.beginPath();g.moveTo(xi(tI(d.t1)+.5),yp(d.p1));g.lineTo(xi(tI(d.t2)+.5),yp(d.p2));g.stroke();g.lineWidth=1}
-  const s=S.sig;if(s&&!s.none){const n=c.length-2,x=xi(n+.5);g.strokeStyle='#e6edf2';g.strokeRect(x-S.cw*.7,yp(c[n].h)-4,S.cw*1.4,yp(c[n].l)-yp(c[n].h)+8);
-    g.setLineDash([5,4]);g.textAlign='left';for(const[p,col,l]of[[s.E,'#e6edf2','вход'],[s.SL,'#e8654f','стоп'],[s.TP,'#2fb8a0','тейк']]){g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,yp(p));g.lineTo(Wp,yp(p));g.stroke();g.fillText(l+' '+fmt(p),Math.max(x+6,Wp-110),yp(p)-4)}g.setLineDash([])}
-  if(S.sel>=0&&DR[S.sel]){const d=DR[S.sel];g.setLineDash([4,3]);g.strokeStyle='#fff';
-    if(d.k=='L'){for(const[t,p]of[[d.t1,d.p1],[d.t2,d.p2]]){g.beginPath();g.arc(xi(tI(t)+.5),yp(p),6,0,7);g.stroke()}}else{const x=xi(tI(d.t1));g.strokeRect(x,yp(Math.max(d.p1,d.p2)),Wp-x,Math.abs(yp(d.p1)-yp(d.p2)))}g.setLineDash([])}
-  if(S.pre){const q=S.pre;g.setLineDash([4,3]);if(q.k=='L'){g.strokeStyle='#e8a33d';g.beginPath();g.moveTo(q.x0,q.y0);g.lineTo(q.x1,q.y1);g.stroke()}
-    else{g.fillStyle=q.k=='S'?'rgba(47,184,160,.25)':'rgba(232,101,79,.25)';g.fillRect(q.x0,q.y0,Wp-q.x0,q.y1-q.y0);g.strokeStyle='#fff';g.strokeRect(q.x0,q.y0,Wp-q.x0,q.y1-q.y0)}g.setLineDash([])}
-  if(S.cur){g.setLineDash([3,3]);g.strokeStyle='#8a9cab';g.beginPath();g.moveTo(S.cur.x,0);g.lineTo(S.cur.x,Ht-18);g.moveTo(0,S.cur.y);g.lineTo(Wp,S.cur.y);g.stroke();g.setLineDash([])}
+  if(S.auto)for(const z of S.AZ){g.fillStyle='rgba(255,255,255,.07)';g.fillRect(0,yp(z.hi),Wp,Math.max(2,yp(z.lo)-yp(z.hi)))}
+  const last=c.at(-1).c;
+  for(const d of DR)if(d.k=='Z'){const lo=Math.min(d.p1,d.p2),hi=Math.max(d.p1,d.p2),x=xi(tI(d.t1)),h=yp(lo)-yp(hi);
+    g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x,yp(hi),Wp-x,h);g.strokeStyle='rgba(255,255,255,.65)';g.strokeRect(x,yp(hi),Wp-x,h);
+    g.fillStyle='#bbb';g.textAlign='left';g.fillText((lo+hi)/2<last?'поддержка':'сопротивление',Math.max(x,0)+5,yp(hi)+13)}
+  c.forEach((k,i)=>{if(i<i0||i>i1)return;const x=xi(i+.5),up=k.c>=k.o,t=yp(Math.max(k.o,k.c)),b=yp(Math.min(k.o,k.c)),w=Math.max(1,S.cw*.7);
+    g.strokeStyle='#fff';g.beginPath();g.moveTo(x,yp(k.h));g.lineTo(x,yp(k.l));g.stroke();
+    if(up){g.fillStyle='#fff';g.fillRect(x-w/2,t,w,Math.max(1,b-t))}else{g.fillStyle='#000';g.fillRect(x-w/2,t,w,Math.max(1,b-t));if(w>3)g.strokeRect(x-w/2,t,w,Math.max(1,b-t))}});
+  for(const d of DR)if(d.k=='L'){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(xi(tI(d.t1)+.5),yp(d.p1));g.lineTo(xi(tI(d.t2)+.5),yp(d.p2));g.stroke();g.lineWidth=1}
+  const s=S.sig;if(s&&!s.none&&S.C.length>2){const n=c.length-2,x=xi(n+.5);g.strokeStyle='#fff';g.strokeRect(x-S.cw*.8-1,yp(c[n].h)-4,S.cw*1.6+2,yp(c[n].l)-yp(c[n].h)+8);g.textAlign='left';
+    for(const[p,l,dash,col]of[[s.E,'вход',[],'#fff'],[s.SL,'стоп',[5,4],'#fff'],[s.TP,'тейк',[2,3],'#aaa']]){g.setLineDash(dash);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,yp(p));g.lineTo(Wp,yp(p));g.stroke();g.setLineDash([]);g.fillText(l+' '+fmt(p),Math.max(x+6,Wp-112),yp(p)-4)}}
+  const d=DR[S.sel];$('dl').style.display='none';
+  if(d){g.setLineDash([4,3]);g.strokeStyle='#fff';let bx,by;
+    if(d.k=='L'){for(const n of[1,2]){g.beginPath();g.arc(xi(tI(d['t'+n])+.5),yp(d['p'+n]),7,0,7);g.stroke()}bx=(xi(tI(d.t1)+.5)+xi(tI(d.t2)+.5))/2;by=(yp(d.p1)+yp(d.p2))/2-34}
+    else{const x=xi(tI(d.t1)),y1=yp(Math.max(d.p1,d.p2));g.strokeRect(x-1,y1-1,Wp-x+2,Math.abs(yp(d.p1)-yp(d.p2))+2);bx=Math.max(x,0)+Math.min(80,(Wp-x)/2);by=y1-34;if(by<4)by=yp(Math.min(d.p1,d.p2))+6}
+    g.setLineDash([]);const e=$('dl');e.style.display='block';e.style.left=Math.max(4,Math.min(bx-40,Wp-84))+'px';e.style.top=Math.max(4,by)+'px'}
+  if(S.pre){const q=S.pre;g.setLineDash([4,3]);g.strokeStyle='#fff';if(q.k=='L'){g.beginPath();g.moveTo(q.x0,q.y0);g.lineTo(q.x1,q.y1);g.stroke()}else{g.fillStyle='rgba(255,255,255,.15)';g.fillRect(q.x0,q.y0,Wp-q.x0,q.y1-q.y0);g.strokeRect(q.x0,q.y0,Wp-q.x0,q.y1-q.y0)}g.setLineDash([])}
+  if(S.cur){g.setLineDash([3,3]);g.strokeStyle='#777';g.beginPath();g.moveTo(S.cur.x,0);g.lineTo(S.cur.x,Ht-18);g.moveTo(0,S.cur.y);g.lineTo(Wp,S.cur.y);g.stroke();g.setLineDash([])}
   g.restore();
-  if(S.cur){const p=pY(S.cur.y);g.fillStyle='#e8a33d';g.fillRect(Wp,S.cur.y-9,PW,18);g.fillStyle='#14202b';g.textAlign='left';g.fillText(fmt(p),Wp+3,S.cur.y+4);
-    const k=c[Math.max(0,Math.min(c.length-1,Math.floor(iX(S.cur.x))))];g.fillStyle='#e8a33d';g.fillRect(Math.min(Math.max(S.cur.x-45,0),Wp-90),Ht-18,90,16);g.fillStyle='#14202b';g.textAlign='center';
-    g.fillText(new Date(k.t).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),Math.min(Math.max(S.cur.x,45),Wp-45),Ht-6)}
+  if(S.cur){g.fillStyle='#fff';g.fillRect(Wp,S.cur.y-9,PW,18);g.fillStyle='#000';g.textAlign='left';g.fillText(fmt(pY(S.cur.y)),Wp+3,S.cur.y+4);
+    const k=c[Math.max(0,Math.min(c.length-1,Math.floor(iX(S.cur.x))))],cx=Math.min(Math.max(S.cur.x,45),Wp-45);g.fillStyle='#fff';g.fillRect(cx-45,Ht-18,90,16);g.fillStyle='#000';g.textAlign='center';
+    g.fillText(new Date(k.t).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),cx,Ht-6)}
 }
-const clampL=()=>{S.left=Math.max(-15,Math.min(S.C.length-4,S.left))};
+const clampL=()=>{S.left=Math.max(-15,Math.min(S.C.length-4,S.left))},CW=v=>Math.max(.8,Math.min(40,v));
+function zoomBy(f){const ai=iX(S.W-PW);S.cw=CW(S.cw*f);S.left=ai-(S.W-PW)/S.cw;clampL();draw()}
 function segD(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
 function hit(x,y){for(let k=DR.length-1;k>=0;k--){const d=DR[k];
   if(d.k=='L'){if(segD(x,y,xi(tI(d.t1)+.5),yp(d.p1),xi(tI(d.t2)+.5),yp(d.p2))<14)return k}
-  else if(x>=xi(tI(d.t1))&&x<=S.W-PW&&y>=yp(Math.max(d.p1,d.p2))&&y<=yp(Math.min(d.p1,d.p2)))return k}return -1}
+  else if(x>=xi(tI(d.t1))&&x<=S.W-PW&&y>=yp(Math.max(d.p1,d.p2))-6&&y<=yp(Math.min(d.p1,d.p2))+6)return k}return -1}
 const P=new Map();let dr=null,pi=null;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY]);
-  if(P.size==2){const[a,b]=[...P.values()];const cx=(a[0]+b[0])/2;pi={d:Math.hypot(a[0]-b[0],a[1]-b[1]),cw:S.cw,ai:iX(cx)};dr=null;S.pre=null;return}
-  const x=e.offsetX,y=e.offsetY;dr=S.tool=='hand'?{m:'pan',x0:x,y0:y,l0:S.left,mv:0}:{m:'draw',x0:x,y0:y};if(dr.m=='draw')S.cur=null};
+  if(P.size==2){const[a,b]=[...P.values()];pi={d:Math.hypot(a[0]-b[0],a[1]-b[1]),cw:S.cw,ai:iX((a[0]+b[0])/2)};dr=null;S.pre=null;return}
+  const x=e.offsetX,y=e.offsetY;S.cur=null;
+  if(x>S.W-PW){dr={m:'ax',y0:y,vs0:S.vs};return}
+  if(S.tool!='hand'){dr={m:'draw',x0:x,y0:y};return}
+  const d=DR[S.sel];
+  if(d){if(d.k=='L'){for(const n of[1,2])if(Math.hypot(x-xi(tI(d['t'+n])+.5),y-yp(d['p'+n]))<20){dr={m:'pt',n};return}}
+    else if(x>=xi(tI(d.t1))){const hi=d.p1>d.p2?'p1':'p2',lo=hi=='p1'?'p2':'p1';
+      if(Math.abs(y-yp(d[hi]))<11){dr={m:'edge',f:hi};return}if(Math.abs(y-yp(d[lo]))<11){dr={m:'edge',f:lo};return}}}
+  const k=hit(x,y);if(k>=0){S.sel=k;dr={m:'move',k,o:{...DR[k]},x0:x,y0:y};draw();return}
+  dr={m:'pan',x0:x,y0:y,l0:S.left,vo0:S.vo,rg:S.mx-S.mn,mv:0}};
 cv.onpointermove=e=>{if(!P.has(e.pointerId)){if(e.pointerType=='mouse'&&S.tool=='hand'){S.cur={x:e.offsetX,y:e.offsetY};draw()}return}
   P.set(e.pointerId,[e.offsetX,e.offsetY]);
-  if(pi&&P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),cx=(a[0]+b[0])/2;S.cw=Math.max(2.5,Math.min(40,pi.cw*d/pi.d));S.left=pi.ai-cx/S.cw;clampL();draw();return}
+  if(pi&&P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),cx=(a[0]+b[0])/2;S.cw=CW(pi.cw*d/pi.d);S.left=pi.ai-cx/S.cw;clampL();draw();return}
   if(!dr)return;const x=e.offsetX,y=e.offsetY;
-  if(dr.m=='pan'){if(Math.abs(x-dr.x0)>4||Math.abs(y-dr.y0)>4)dr.mv=1;if(dr.mv){S.cur=null;S.left=dr.l0-(x-dr.x0)/S.cw;clampL();draw()}}
-  else{S.pre={k:S.tool,x0:dr.x0,y0:dr.y0,x1:Math.min(x,S.W-PW),y1:y};draw()}};
-cv.onpointerup=cv.onpointercancel=e=>{P.delete(e.pointerId);if(P.size<2)pi=null;if(!dr)return;const q=S.pre;
-  if(dr.m=='pan'&&!dr.mv){const k=hit(dr.x0,dr.y0);S.sel=k;S.cur=k<0?{x:dr.x0,y:dr.y0}:null;draw()}
-  else if(dr.m=='draw'&&q){const k=S.tool,ok=k=='L'?Math.hypot(q.x1-q.x0,q.y1-q.y0)>12:Math.abs(q.y1-q.y0)>6;
-    if(ok){DR.push(k=='L'?{k,t1:tAt(q.x0),p1:pY(q.y0),t2:tAt(q.x1),p2:pY(q.y1)}:{k,t1:tAt(q.x0),p1:pY(q.y0),p2:pY(q.y1)});svDR();S.sel=DR.length-1;S.tool='hand';ui()}
+  if(dr.m=='pan'){if(Math.abs(x-dr.x0)>4||Math.abs(y-dr.y0)>4)dr.mv=1;if(dr.mv){S.left=dr.l0-(x-dr.x0)/S.cw;clampL();S.vo=dr.vo0+(y-dr.y0)*dr.rg/(S.Hh-32);draw()}}
+  else if(dr.m=='draw'){S.pre={k:S.tool,x0:dr.x0,y0:dr.y0,x1:Math.min(x,S.W-PW),y1:y};draw()}
+  else if(dr.m=='move'){const d=DR[dr.k],o=dr.o,dt=Math.round((x-dr.x0)/S.cw)*DUR[S.tf],dp=pY(y)-pY(dr.y0);d.t1=o.t1+dt;d.p1=o.p1+dp;d.p2=o.p2+dp;if(d.k=='L')d.t2=o.t2+dt;draw()}
+  else if(dr.m=='edge'){DR[S.sel][dr.f]=pY(y);draw()}
+  else if(dr.m=='pt'){const d=DR[S.sel];d['p'+dr.n]=pY(y);d['t'+dr.n]=tAt(x);draw()}
+  else if(dr.m=='ax'){S.vs=Math.max(.2,Math.min(10,dr.vs0*Math.exp((dr.y0-y)/150)));draw()}};
+cv.onpointerup=cv.onpointercancel=e=>{P.delete(e.pointerId);if(P.size<2)pi=null;if(!dr)return;const q=S.pre,m=dr.m;
+  if(m=='pan'&&!dr.mv){S.sel=-1;S.cur={x:dr.x0,y:dr.y0};draw()}
+  else if(m=='draw'&&q){const k=S.tool,ok=k=='L'?Math.hypot(q.x1-q.x0,q.y1-q.y0)>12:Math.abs(q.y1-q.y0)>6;
+    if(ok){DR.push(k=='L'?{k,t1:tAt(q.x0),p1:pY(q.y0),t2:tAt(q.x1),p2:pY(q.y1)}:{k:'Z',t1:tAt(q.x0),p1:pY(q.y0),p2:pY(q.y1)});svDR();S.sel=DR.length-1;S.tool='hand';ui()}
     S.pre=null;recalc()}
+  else if(m=='move'||m=='edge'||m=='pt'){svDR();recalc()}
   dr=null};
-cv.addEventListener('wheel',e=>{e.preventDefault();const ai=iX(e.offsetX);S.cw=Math.max(2.5,Math.min(40,S.cw*(e.deltaY<0?1.12:.89)));S.left=ai-e.offsetX/S.cw;clampL();draw()},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();const ai=iX(e.offsetX);S.cw=CW(S.cw*(e.deltaY<0?1.12:.89));S.left=ai-e.offsetX/S.cw;clampL();draw()},{passive:false});
 addEventListener('resize',draw);
-// ---------- кнопки ----------
-const B1=[['sym','BTC','BTC'],['sym','ETH','ETH'],['sym','SOL','SOL'],['tf','15m','15м'],['tf','1h','1ч'],['tf','4h','4ч'],['tf','1d','1д']],T=[['hand','Рука'],['S','Поддержка'],['R','Сопротивление'],['L','Линия']];
-function ui(){$('b1').innerHTML=B1.map(([k,v,l])=>`<button data-k="${k}" data-v="${v}" class="${S[k]==v?'on':''}">${l}</button>`).join('')+'<span class="sp"></span><button id="rf">Обновить</button>';
-  $('b2').innerHTML=T.map(([v,l])=>`<button data-k="tool" data-v="${v}" class="t${v} ${S.tool==v?'on':''}">${l}</button>`).join('')+`<button id="del">Удалить</button><button id="clr">Очистить</button><button id="au" class="${S.auto?'on':''}">Авто-зоны</button>`}
+// ---------- интерфейс ----------
+function ui(){$('top').innerHTML=Object.keys(TFL).map(v=>`<button data-k="tf" data-v="${v}" class="${S.tf==v?'on':''}">${TFL[v]}</button>`).join('')+'<span class="sp"></span><button id="zo">−</button><button id="zi">+</button><button id="rf">⟳</button><button id="st" class="'+($('set').hidden?'':'on')+'">⚙</button>';
+  $('side').innerHTML=SYMS.map(v=>`<button data-k="sym" data-v="${v}" class="${S.sym==v?'on':''}">${v}</button>`).join('')+'<hr>'+[['hand','✋'],['Z','▭'],['L','╱']].map(([v,l])=>`<button data-k="tool" data-v="${v}" class="${S.tool==v?'on':''}">${l}</button>`).join('')+`<hr><button id="au" class="${S.auto?'on':''}" style="font-size:11px">Авто</button>`}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){const k=b.dataset.k,v=b.dataset.v;S[k]=v;S.cur=null;S.pre=null;
-    if(k=='sym'){DR=ldDR();S.sel=-1}if(k=='sym'||k=='tf'){S.first=true;S.C=[];S.cw=8;load()}ui();return}
-  if(b.id=='rf')load();
-  if(b.id=='del'){if(S.sel>=0){DR.splice(S.sel,1);S.sel=-1;svDR();recalc()}else alert('Сначала коснитесь рисунка на графике (инструмент «Рука»), потом нажмите «Удалить».')}
-  if(b.id=='clr'&&DR.length&&confirm('Удалить все ваши зоны и линии для '+S.sym+'?')){DR=[];S.sel=-1;svDR();recalc()}
-  if(b.id=='au'){S.auto=!S.auto;ui();load()}});
-ui();load();setInterval(()=>{if(!dr&&!pi)load()},60000);
+    if(k=='sym'){DR=ldDR(v);S.sel=-1}if(k=='sym'||k=='tf'){S.first=true;S.C=[];S.cw=8;S.vs=1;S.vo=0;load()}ui();draw();return}
+  if(b.id=='zi')zoomBy(1.3);if(b.id=='zo')zoomBy(1/1.3);
+  if(b.id=='rf'){S.vs=1;S.vo=0;load()}
+  if(b.id=='st'){$('set').hidden=!$('set').hidden;ui()}
+  if(b.id=='au'){S.auto=!S.auto;ui();load()}
+  if(b.id=='dl'&&S.sel>=0){DR.splice(S.sel,1);S.sel=-1;svDR();recalc()}});
+// ---------- ИИ-ассистент ----------
+const MS=[];
+function say(t,c){const m=document.createElement('div');m.className='m '+c;m.textContent=t;$('msgs').append(m);$('msgs').scrollTop=1e9;return m}
+function ctx(){const c=S.C.slice(-13,-1).map(k=>[k.o,k.h,k.l,k.c].map(fmt).join('/')).join(' | '),z=DR.filter(d=>d.k=='Z').map(d=>fmt(Math.min(d.p1,d.p2))+'-'+fmt(Math.max(d.p1,d.p2))).join('; ')||'нет',s=S.sig;
+  return `Монета ${S.sym}/USDT, таймфрейм ${TFL[S.tf]}, цена ${S.C.length?fmt(S.C.at(-1).c):'?'}. Зоны пользователя: ${z}. Последние 12 закрытых свечей (O/H/L/C): ${c}. Сигнал приложения: ${s&&!s.none?strip(s.why.join(' '))+` Вход ${fmt(s.E)}, стоп ${fmt(s.SL)}, тейк ${fmt(s.TP)}.`:(s?s.none:'нет')}`}
+const SYS='Ты ассистент трейдера в приложении. Метод Crypto Rait (Price Action): вход только паттерном (пин-бар, поглощение, ППР, внутренний бар, фэйки) от зоны поддержки/сопротивления либо по структуре (2-й максимум выше 1-го или 2-й минимум ниже, откат, паттерн по направлению). Зоны горизонтальные, от open/close до дальнего шипа. Стоп за паттерном, цель от 1:2. Отвечай по-русски, коротко (до 6 предложений), объясняй логику, помогай считать риск и объём позиции. Не обещай прибыль, не выдумывай данные, опирайся только на контекст ниже.\n';
+async function ask(){const q=$('q').value.trim();if(!q)return;$('q').value='';say(q,'u');MS.push({role:'user',content:q});
+  const url=ls.get('ai'),s=S.sig;
+  if(!url){const t='ИИ не подключён (⚙, поле «Адрес ИИ-ассистента»). Пока показываю логику сигнала: '+(s&&!s.none?strip(s.why.join(' ')):(s?s.none:'данных нет'));say(t,'a');MS.pop();return}
+  const w=say('…','a');
+  try{const r=await fetch(url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({system:SYS+ctx(),messages:MS.slice(-8)})}),j=await r.json();
+    w.textContent=j.text||'Пустой ответ';MS.push({role:'assistant',content:w.textContent})}
+  catch(e){w.textContent='Не удалось связаться с ассистентом: '+e.message;MS.pop()}}
+$('send').onclick=ask;$('q').onkeydown=e=>{if(e.key=='Enter')ask()};
+ui();nbar();load();setInterval(()=>{if(!dr&&!pi)load()},60000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
