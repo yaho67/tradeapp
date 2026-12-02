@@ -35,7 +35,7 @@ input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid var(--bd);b
 <div id="card"></div>
 <div id="chat"><div id="msgs"></div><div class="in"><input id="q" placeholder="Спросите про сделку…"><button id="send">Отправить</button></div></div>
 <div id="set" hidden><label class="mt">Прокси для данных BingX</label><input id="px" placeholder="https://…workers.dev/?url=">
-<label class="mt">Адрес ИИ-ассистента</label><input id="ai" placeholder="https://…workers.dev/"></div>
+<label class="mt">Адрес ИИ-ассистента</label><input id="ai" placeholder="https://…workers.dev/"><label class="mt">Депозит, $ (для расчёта объёма)</label><input id="dep" type="number" inputmode="decimal"><label class="mt">Риск на сделку, %</label><input id="rk" type="number" inputmode="decimal"></div>
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id),DUR={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5},TFL={'15m':'15м','1h':'1ч','4h':'4ч','1d':'1д'},SYMS=['BTC','ETH','SOL'],PW=50;
@@ -43,7 +43,10 @@ const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},se
 const ldDR=s=>{try{return JSON.parse(ls.get('dr_'+s)||'[]').map(d=>d.k=='L'?d:{...d,k:'Z'})}catch(e){return[]}};
 const S={sym:'BTC',tf:'15m',tool:'hand',auto:false,cw:8,left:0,vs:1,vo:0,C:[],H:[],AZ:[],sel:-1,cur:null,pre:null,W:360,Hh:400,mn:0,mx:1,sig:null,first:true,err:''};
 let DR=ldDR(S.sym);const svDR=()=>ls.set('dr_'+S.sym,JSON.stringify(DR));
+let JR=[];try{JR=JSON.parse(ls.get('jr')||'[]')}catch(e){}
+const svJR=()=>ls.set('jr',JSON.stringify(JR.slice(-60)));
 $('px').value=ls.get('px');$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};$('ai').value=ls.get('ai');$('ai').onchange=e=>ls.set('ai',e.target.value.trim());
+$('dep').value=ls.get('dep');$('rk').value=ls.get('rk')||'1';$('dep').onchange=e=>{ls.set('dep',e.target.value);panel()};$('rk').onchange=e=>{ls.set('rk',e.target.value);panel()};
 async function kl(sym,iv){
   const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=500`,px=ls.get('px');
   let r;try{r=await fetch(u)}catch(e){if(!px)throw e;r=await fetch(px+encodeURIComponent(u))}
@@ -103,22 +106,37 @@ function analyze(c,dr,auto,az){
   why.push(`<b>Направление совпадает</b> с ${b.z?(B?'поддержкой':'сопротивлением'):'направлением структуры'}${b.z&&ts?' и со структурой':''}, поэтому вход разрешён.`);
   why.push(`<b>Риск.</b> Стоп ${fmt(SL)} за ${b.name=='Пин-бар'?'шипом':'паттерном'}, тейк 1:2 = ${fmt(TP)}.${tz?` Ближайшая зона ${fmt(tz)} даёт 1:${rr.toFixed(1)}${rr<2?', это меньше 1:2, осторожно':''}.`:''}`);
   return{d:b.d,name:b.name,E,SL,TP,tz,rr,why,i}}
-function panel(){const s=S.sig;if(!s)return;
-  $('card').innerHTML=s.none?`<div class="card mt">${s.none}</div>`:
-  `<div class="card ${s.d}"><b class="d">${s.d=='B'?'▲ Покупка':'▼ Продажа'}</b> · ${s.name} · ${S.sym} ${TFL[S.tf]}<ol>${s.why.map(w=>`<li>${w}</li>`).join('')}</ol>
-  <div class="g"><div>Вход<span>${fmt(s.E)}</span></div><div>Стоп<span>${fmt(s.SL)}</span></div><div>Тейк 1:2<span>${fmt(s.TP)}</span></div><div>До зоны<span>${s.tz?fmt(s.tz):'нет'}</span></div></div></div>`}
+function rl(j){const dep=+ls.get('dep'),rk=+ls.get('rk')||1,dist=Math.abs(j.E-j.SL);if(!dep||!dist)return '';const ru=dep*rk/100,sz=ru/dist;
+  return `<div class="mt" style="margin-top:8px">Риск ${rk}% = $${ru.toFixed(2)}. Объём позиции: ${sz>=1?sz.toFixed(2):sz.toPrecision(2)} ${j.sym} (≈ $${(sz*j.E).toFixed(0)}). Прибыль на тейке ≈ $${(ru*2).toFixed(2)}.</div>`}
+function card(j){const p=S.C.length&&j.sym==S.sym?S.C.at(-1).c:null;
+  return `<div class="card ${j.d}"><b class="d">${j.d=='B'?'▲ Покупка':'▼ Продажа'}</b> · ${j.name} · ${j.sym} ${TFL[j.tf]} <span class="mt">· сигнал зафиксирован</span><ol>${j.why.map(w=>`<li>${w}</li>`).join('')}</ol>
+  <div class="g"><div>Вход<span>${fmt(j.E)}</span></div><div>Стоп<span>${fmt(j.SL)}</span></div><div>Тейк 1:2<span>${fmt(j.TP)}</span></div><div>Цена<span>${p?fmt(p):'—'}</span></div></div>
+  ${rl(j)}<button data-cl="${j.key}" style="margin-top:8px">Закрыть сделку</button></div>`}
+function panel(){const act=JR.filter(j=>j.st=='act').slice(-3).reverse(),s=S.sig,done=JR.filter(j=>j.st=='tp'||j.st=='sl'),w=done.filter(j=>j.st=='tp').length;
+  let h=act.map(card).join('');
+  if(!act.length)h+=`<div class="card mt">Активных сигналов нет. ${s&&s.none?s.none:''}</div>`;
+  if(JR.length){const l=done.length-w,R=w*2-l,wr=done.length?Math.round(w/done.length*100):0,by=SYMS.map(k=>{const d=done.filter(j=>j.sym==k);return d.length?`${k} ${d.filter(j=>j.st=='tp').length}/${d.length}`:''}).filter(Boolean).join(' · ');
+    h+=`<div class="card mt"><b style="color:#fff">Статистика</b><div class="g" style="margin:8px 0"><div>Сделок<span>${done.length}</span></div><div>Тейк / стоп<span>${w} / ${l}</span></div><div>Винрейт<span>${wr}%</span></div><div>Итог<span>${R>0?'+':''}${R}R</span></div></div>${by?'По монетам (тейк/всего): '+by+'<br>':''}<br>`+JR.slice(-10).reverse().map(j=>`${new Date(j.t+DUR[j.tf]).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} ${j.sym} ${TFL[j.tf]} ${j.d=='B'?'▲':'▼'} ${j.name}: ${{act:'в работе',tp:'тейк +2R',sl:'стоп −1R',exp:'закрыта'}[j.st]}`).join('<br>')+`<br><button id="jrc" style="margin-top:8px">Сбросить журнал</button></div>`}
+  $('card').innerHTML=h}
 // ---------- уведомления ----------
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',8000);navigator.vibrate&&navigator.vibrate([200,100,200])}
 function notify(sym,s,c){const key=`${sym}|${S.tf}|${c.at(-2).t}|${s.d}`,seen=ls.get('seen');if(seen==key||seen.split(',').includes(key))return;
   if(Date.now()-(c.at(-2).t+DUR[S.tf])>1.5*DUR[S.tf]){return}
+  if(JR.some(j=>j.sym==sym&&j.tf==S.tf&&j.st=='act'))return;
+  JR.push({key,sym,tf:S.tf,d:s.d,name:s.name,t:c.at(-2).t,E:s.E,SL:s.SL,TP:s.TP,why:s.why,st:'act'});svJR();
   ls.set('seen',(seen?seen.split(',').slice(-20).join(',')+',':'')+key);
   const title=`${s.d=='B'?'▲ Покупка':'▼ Продажа'} ${sym} ${TFL[S.tf]}`,body=`${s.name}. Вход ${fmt(s.E)}, стоп ${fmt(s.SL)}, тейк ${fmt(s.TP)}`;toast(title+'\n'+body);
   if('Notification'in window&&Notification.permission=='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icon-192.png',tag:key,vibrate:[200,100,200]})).catch(()=>{})}
 function nbar(){const n=$('nb');n.innerHTML='';if('Notification'in window&&Notification.permission=='default'){const b=document.createElement('button');b.textContent='Включить уведомления о входах';
   b.onclick=()=>Notification.requestPermission().then(nbar);n.append(b)}}
-async function watch(){for(const sym of SYMS){if(sym==S.sym)continue;try{const c=await kl(sym,S.tf);if(c.length<12)continue;const s=analyze(c.slice(0,-1),ldDR(sym),false,[]);if(!s.none)notify(sym,s,c)}catch(e){}}}
+async function watch(){for(const sym of SYMS){if(sym==S.sym)continue;try{const c=await kl(sym,S.tf);if(c.length<12)continue;track(sym,c);const s=analyze(c.slice(0,-1),ldDR(sym),false,[]);if(!s.none)notify(sym,s,c)}catch(e){}}panel()}
+function track(sym,c){let ch=0;for(const j of JR){if(j.st!='act'||j.sym!=sym||j.tf!=S.tf)continue;const B=j.d=='B';let n=0;
+  for(const k of c){if(k.t<=j.t)continue;n++;const sl=B?k.l<=j.SL:k.h>=j.SL,tp=B?k.h>=j.TP:k.l<=j.TP;
+    if(sl){j.st='sl';break}if(tp){j.st='tp';break}if(n>60){j.st='exp';break}}
+  if(j.st!='act'){ch=1;toast(`${sym}: сделка закрыта, ${j.st=='tp'?'тейк':j.st=='sl'?'стоп':'срок истёк'}`)}}
+  if(ch)svJR()}
 // ---------- загрузка ----------
-function recalc(){const c=S.C.slice(0,-1);S.sig=c.length>10?analyze(c,DR,S.auto,S.AZ):{none:'Мало данных.'};if(!S.sig.none)notify(S.sym,S.sig,S.C);panel();draw()}
+function recalc(){track(S.sym,S.C);const c=S.C.slice(0,-1);S.sig=c.length>10?analyze(c,DR,S.auto,S.AZ):{none:'Мало данных.'};if(!S.sig.none)notify(S.sym,S.sig,S.C);panel();draw()}
 async function load(){
   S.err='';
   try{const keep=!S.first&&S.C.length&&S.left+(S.W-PW)/S.cw>=S.C.length-1;S.C=await kl(S.sym,S.tf);
@@ -149,7 +167,8 @@ function draw(){
     g.strokeStyle='#fff';g.beginPath();g.moveTo(x,yp(k.h));g.lineTo(x,yp(k.l));g.stroke();
     if(up){g.fillStyle='#fff';g.fillRect(x-w/2,t,w,Math.max(1,b-t))}else{g.fillStyle='#000';g.fillRect(x-w/2,t,w,Math.max(1,b-t));if(w>3)g.strokeRect(x-w/2,t,w,Math.max(1,b-t))}});
   for(const d of DR)if(d.k=='L'){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(xi(tI(d.t1)+.5),yp(d.p1));g.lineTo(xi(tI(d.t2)+.5),yp(d.p2));g.stroke();g.lineWidth=1}
-  const s=S.sig;if(s&&!s.none&&S.C.length>2){const n=c.length-2,x=xi(n+.5);g.strokeStyle='#fff';g.strokeRect(x-S.cw*.8-1,yp(c[n].h)-4,S.cw*1.6+2,yp(c[n].l)-yp(c[n].h)+8);g.textAlign='left';
+  const s=JR.find(j=>j.st=='act'&&j.sym==S.sym&&j.tf==S.tf),kk=s&&c[Math.round(tI(s.t))];
+  if(kk){const x=xi(tI(s.t)+.5);g.strokeStyle='#fff';g.strokeRect(x-S.cw*.8-1,yp(kk.h)-4,S.cw*1.6+2,yp(kk.l)-yp(kk.h)+8);g.textAlign='left';
     for(const[p,l,dash,col]of[[s.E,'вход',[],'#fff'],[s.SL,'стоп',[5,4],'#fff'],[s.TP,'тейк',[2,3],'#aaa']]){g.setLineDash(dash);g.strokeStyle=g.fillStyle=col;g.beginPath();g.moveTo(x,yp(p));g.lineTo(Wp,yp(p));g.stroke();g.setLineDash([]);g.fillText(l+' '+fmt(p),Math.max(x+6,Wp-112),yp(p)-4)}}
   const d=DR[S.sel];$('dl').style.display='none';
   if(d){g.setLineDash([4,3]);g.strokeStyle='#fff';let bx,by;
@@ -201,11 +220,13 @@ cv.onpointerup=cv.onpointercancel=e=>{P.delete(e.pointerId);if(P.size<2)pi=null;
 cv.addEventListener('wheel',e=>{e.preventDefault();const ai=iX(e.offsetX);S.cw=CW(S.cw*(e.deltaY<0?1.12:.89));S.left=ai-e.offsetX/S.cw;clampL();draw()},{passive:false});
 addEventListener('resize',draw);
 // ---------- интерфейс ----------
-function ui(){$('top').innerHTML=Object.keys(TFL).map(v=>`<button data-k="tf" data-v="${v}" class="${S.tf==v?'on':''}">${TFL[v]}</button>`).join('')+'<span class="sp"></span><button id="zo">−</button><button id="zi">+</button><button id="rf">⟳</button><button id="st" class="'+($('set').hidden?'':'on')+'">⚙</button>';
+function ui(){$('top').innerHTML=['15m','1h'].map(v=>`<button data-k="tf" data-v="${v}" class="${S.tf==v?'on':''}">${TFL[v]}</button>`).join('')+'<span class="sp"></span><button id="zo">−</button><button id="zi">+</button><button id="rf">⟳</button><button id="st" class="'+($('set').hidden?'':'on')+'">⚙</button>';
   $('side').innerHTML=SYMS.map(v=>`<button data-k="sym" data-v="${v}" class="${S.sym==v?'on':''}">${v}</button>`).join('')+'<hr>'+[['hand','✋'],['Z','▭'],['L','╱']].map(([v,l])=>`<button data-k="tool" data-v="${v}" class="${S.tool==v?'on':''}">${l}</button>`).join('')+`<hr><button id="au" class="${S.auto?'on':''}" style="font-size:11px">Авто</button>`}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.cl){const j=JR.find(x=>x.key==b.dataset.cl);if(j){j.st='exp';svJR();panel();draw()}return}
   if(b.dataset.k){const k=b.dataset.k,v=b.dataset.v;S[k]=v;S.cur=null;S.pre=null;
     if(k=='sym'){DR=ldDR(v);S.sel=-1}if(k=='sym'||k=='tf'){S.first=true;S.C=[];S.cw=8;S.vs=1;S.vo=0;load()}ui();draw();return}
+  if(b.id=='jrc'&&confirm('Сбросить журнал и статистику?')){JR=[];svJR();panel();draw()}
   if(b.id=='zi')zoomBy(1.3);if(b.id=='zo')zoomBy(1/1.3);
   if(b.id=='rf'){S.vs=1;S.vo=0;load()}
   if(b.id=='st'){$('set').hidden=!$('set').hidden;ui()}
