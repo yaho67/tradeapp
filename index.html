@@ -49,6 +49,13 @@ button:active{transform:scale(.92);filter:brightness(.82);box-shadow:inset 0 3px
 .dk button:not(.on):active,.seg button:not(.on):active{background:rgba(255,255,255,.12)}
 .zm button:active,#dl:active{transform:scale(.86)}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+details>summary{cursor:pointer;list-style:none;font-weight:600;color:#fff;padding:2px 0}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:'▾';float:right;opacity:.55}
+details[open]>summary::after{content:'▴'}
+details[open]>summary{margin-bottom:6px}
+.card details{margin-top:8px}.card details>summary{font-weight:500;color:#aaa;font-size:14px}
+#set details{margin-top:20px}#set details>summary{color:var(--mt);font-size:13px;font-weight:500}
 </style></head><body>
 <div id="hdr"><div class="seg" id="pc"></div><div class="seg" id="pt"></div></div>
 <div id="strip"></div><div id="nb"></div>
@@ -56,12 +63,12 @@ button:active{transform:scale(.92);filter:brightness(.82);box-shadow:inset 0 3px
 <div id="card"></div>
 <div id="set" hidden>
 <h2>Настройки<button id="setx">Закрыть</button></h2>
-<label>Прокси для данных BingX (если график не грузится)</label><input id="px" placeholder="https://…workers.dev/?url=">
 <label>Депозит, $ (для расчёта объёма позиции)</label><input id="dep" type="number" inputmode="decimal">
 <label>Риск на сделку, %</label><input id="rk" type="number" inputmode="decimal">
 <label>Адрес сервера уведомлений</label><input id="srv" placeholder="https://zones-push.….workers.dev">
 <label>Ключ доступа (одинаковый на всех ваших устройствах)</label><input id="tok">
 <div style="display:flex;gap:8px;margin-top:14px"><button id="pushon">Включить push</button><button id="pusht">Тест push</button></div><div class="mt" id="pst" style="margin-top:8px"></div>
+<details><summary>Дополнительно</summary><label>Прокси для данных BingX (если график не грузится)</label><input id="px" placeholder="https://…workers.dev/?url="></details>
 </div>
 <div id="dock"></div><div id="toast"></div>
 <script>
@@ -125,21 +132,22 @@ function swings(c,end){const H=[],L=[];for(let j=2;j<=end-2;j++){let h=1,l=1;
 const MIN_STOP=0.004,NIGHT_FROM=0,NIGHT_TO=8,TZ_H=3; // стоп не меньше 0.4%; ночь = 00:00–08:00 по UTC+3
 // Структура по PDF: 2-й максимум выше 1-го (или 2-й минимум ниже 1-го), откат, паттерн.
 // pull: минимальный откат (доля волны); retest: откат дошёл до уровня 1-го макс/мин; hold: закрытие за этим уровнем
-const ST={pull:.2,retest:0,hold:0};
+const ST={pull:.2,retest:0,hold:0,minLeg:0}; // minLeg: минимальная длина волны в ATR (средний размер свечи за 14), 0 = без фильтра
 const isNight=t=>{const h=new Date(t+TZ_H*36e5).getUTCHours();return h>=NIGHT_FROM&&h<NIGHT_TO};
 function trend(c,i,o=ST){
   const off=Math.max(0,i-150),W=off?c.slice(off,i+1):c,n=W.length-1;if(n<6)return null;
   const{H,L}=swings(W,n),a=W[n],p=W[n-1];if(H.length<2||L.length<2)return null;
+  let atr=0,ak=0;for(let j=Math.max(0,n-14);j<=n;j++){atr+=W[j].h-W[j].l;ak++}atr=atr/ak||1e-9;
   const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2),lb=L.filter(j=>j<h2).at(-1),lo=Math.min(a.l,p.l),hi=Math.max(a.h,p.h),pull=o.pull==null?.2:o.pull;
   // вверх: 1-й макс H1 → откат L → 2-й макс H2 выше H1 → откат к входу, паттерн
-  if(lb!==undefined&&lb>h1&&W[h2].h>W[h1].h&&n-h2<=20){const leg=W[h2].h-W[lb].l,rt=(W[h2].h-lo)/leg;
-    if(leg>0&&rt>=pull&&rt<1&&(!o.retest||lo<=W[h1].h)&&(!o.hold||a.c>=W[h1].h)){const l0=L.filter(j=>j<h1).at(-1);
-      return{d:'B',p1:W[h1].h,p2:W[h2].h,pb:W[lb].l,rt,lv:W[h1].h,touched:lo<=W[h1].h,sid:W[h2].t,pts:[...(l0!==undefined?[[l0+off,W[l0].l]]:[]),[h1+off,W[h1].h],[lb+off,W[lb].l],[h2+off,W[h2].h],[i,a.l]]}}}
+  if(lb!==undefined&&lb>h1&&W[h2].h>W[h1].h&&n-h2<=20){const leg=W[h2].h-W[lb].l,rt=(W[h2].h-lo)/leg,la=leg/atr;
+    if(leg>0&&la>=(o.minLeg||0)&&rt>=pull&&rt<1&&(!o.retest||lo<=W[h1].h)&&(!o.hold||a.c>=W[h1].h)){const l0=L.filter(j=>j<h1).at(-1);
+      return{d:'B',p1:W[h1].h,p2:W[h2].h,pb:W[lb].l,rt,legAtr:la,lv:W[h1].h,touched:lo<=W[h1].h,sid:W[h2].t,pts:[...(l0!==undefined?[[l0+off,W[l0].l]]:[]),[h1+off,W[h1].h],[lb+off,W[lb].l],[h2+off,W[h2].h],[i,a.l]]}}}
   // вниз: 1-й мин L1 → отскок H → 2-й мин L2 ниже L1 → откат к входу, паттерн
   const hb=H.filter(j=>j<l2).at(-1);
-  if(hb!==undefined&&hb>l1&&W[l2].l<W[l1].l&&n-l2<=20){const leg=W[hb].h-W[l2].l,rt=(hi-W[l2].l)/leg;
-    if(leg>0&&rt>=pull&&rt<1&&(!o.retest||hi>=W[l1].l)&&(!o.hold||a.c<=W[l1].l)){const h0=H.filter(j=>j<l1).at(-1);
-      return{d:'S',p1:W[l1].l,p2:W[l2].l,pb:W[hb].h,rt,lv:W[l1].l,touched:hi>=W[l1].l,sid:W[l2].t,pts:[...(h0!==undefined?[[h0+off,W[h0].h]]:[]),[l1+off,W[l1].l],[hb+off,W[hb].h],[l2+off,W[l2].l],[i,a.h]]}}}
+  if(hb!==undefined&&hb>l1&&W[l2].l<W[l1].l&&n-l2<=20){const leg=W[hb].h-W[l2].l,rt=(hi-W[l2].l)/leg,la=leg/atr;
+    if(leg>0&&la>=(o.minLeg||0)&&rt>=pull&&rt<1&&(!o.retest||hi>=W[l1].l)&&(!o.hold||a.c<=W[l1].l)){const h0=H.filter(j=>j<l1).at(-1);
+      return{d:'S',p1:W[l1].l,p2:W[l2].l,pb:W[hb].h,rt,legAtr:la,lv:W[l1].l,touched:hi>=W[l1].l,sid:W[l2].t,pts:[...(h0!==undefined?[[h0+off,W[h0].h]]:[]),[l1+off,W[l1].l],[hb+off,W[hb].h],[l2+off,W[l2].l],[i,a.h]]}}}
   return null}
 function analyze(c,dr,auto,az,tf=S.tf,o=ST){
   const i=c.length-1,a=c[i],p=c[i-1];
@@ -170,18 +178,19 @@ function rl(j){const dep=+ls.get('dep'),rk=+ls.get('rk')||1,dist=Math.abs(j.E-j.
   return `<div class="mt" style="margin-top:8px">Риск ${rk}% = $${ru.toFixed(2)}. Объём позиции: ${sz>=1?sz.toFixed(2):sz.toPrecision(2)} ${j.sym} (≈ $${(sz*j.E).toFixed(0)}). Прибыль на тейке ≈ $${(ru*2).toFixed(2)}.</div>`}
 const tg=j=>(j.kinds||[]).map(k=>k=='z'?'<span class="z">от зоны</span>':'<span class="s">структура</span>').join(' + ');
 function card(j){const p=S.C.length&&j.sym==S.sym?S.C.at(-1).c:null;
-  return `<div class="card ${j.d}"><b class="d">${j.d=='B'?'▲ Покупка':'▼ Продажа'}</b> · ${j.name} · ${tg(j)} · ${j.sym} ${TFL[j.tf]} <span class="mt">· ${{act:'сигнал зафиксирован',tp:'закрыта: тейк +2R',sl:'закрыта: стоп −1R',exp:'закрыта вручную или по сроку'}[j.st]}</span><ol>${j.why.map(w=>`<li>${w}</li>`).join('')}</ol>
-  <div class="g"><div>Вход<span>${fmt(j.E)}</span></div><div>Стоп<span>${fmt(j.SL)}</span></div><div>Тейк 1:2<span>${fmt(j.TP)}</span></div><div>Цена<span>${p?fmt(p):'—'}</span></div></div>
-  ${rl(j)}${j.st=='act'?`<button data-cl="${j.key}" style="margin-top:8px">Закрыть сделку</button>`:''}</div>`}
+  return `<div class="card ${j.d}"><b class="d">${j.d=='B'?'▲ Покупка':'▼ Продажа'}</b> · ${j.name} · ${tg(j)} · ${j.sym} ${TFL[j.tf]} <span class="mt">· ${{act:'сигнал зафиксирован',tp:'закрыта: тейк +2R',sl:'закрыта: стоп −1R',exp:'закрыта вручную или по сроку'}[j.st]}</span>
+  <div class="g" style="margin-top:8px"><div>Вход<span>${fmt(j.E)}</span></div><div>Стоп<span>${fmt(j.SL)}</span></div><div>Тейк 1:2<span>${fmt(j.TP)}</span></div><div>Цена<span>${p?fmt(p):'—'}</span></div></div>
+  <details data-w="w${j.key}"${S.wo&&S.wo['w'+j.key]?' open':''}><summary>Почему этот сигнал</summary><ol>${j.why.map(w=>`<li>${w}</li>`).join('')}</ol></details>${rl(j)}${j.st=='act'?`<button data-cl="${j.key}" style="margin-top:8px">Закрыть сделку</button>`:''}</div>`}
 function panel(){const A=JR.filter(j=>j.st=='act'),act=A.slice(-3).reverse(),s=S.sig,done=JR.filter(j=>j.st=='tp'||j.st=='sl'),w=done.filter(j=>j.st=='tp').length;
   if(!A.length)S.skip='';
+  const op=k=>S.wo&&S.wo[k]?' open':'';
   let h=act.map(card).join('')+(S.skip?`<div class="card mt">Пропущен сигнал ${S.skip}: он против уже открытой сделки.</div>`:'');
   const sj=JR.find(x=>x.key==S.selJ&&x.st!='act');if(sj)h+=card(sj);
-  if(!A.length&&!sj)h+=`<div class="card mt">Активных сигналов нет. ${s&&s.none?s.none:''}</div>`;
+  if(!A.length&&!sj)h+=`<div class="card mt">${s&&s.none&&s.none.startsWith('Ночное')?'Ночь, сигналы не берём.':'Сигналов нет. Ждём.'}</div>`;
   if(JR.length){const l=done.length-w,R=w*2-l,wr=done.length?Math.round(w/done.length*100):0,by=SYMS.map(k=>{const d=done.filter(j=>j.sym==k);return d.length?`${k} ${d.filter(j=>j.st=='tp').length}/${d.length}`:''}).filter(Boolean).join(' · ');
-    h+=`<div class="card mt"><b style="color:#fff">Статистика</b><div class="g" style="margin:8px 0"><div>Сделок<span>${done.length}</span></div><div>Тейк / стоп<span>${w} / ${l}</span></div><div>Винрейт<span>${wr}%</span></div><div>Итог<span>${R>0?'+':''}${R}R</span></div></div>${by?'По монетам (тейк/всего): '+by:''}<div style="margin-top:8px">`+JR.slice(-10).reverse().map(j=>`<div class="jr${S.selJ==j.key?' sl':''}" data-j="${j.key}">${new Date(j.t+DUR[j.tf]).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} ${j.sym} ${TFL[j.tf]} ${j.d=='B'?'▲':'▼'} ${j.name} ${tg(j)}: ${{act:'в работе',tp:'тейк +2R',sl:'стоп −1R',exp:'закрыта'}[j.st]}${j.hide&&j.st!='act'?' · скрыта':''}</div>`).join('')+`</div><button id="jrc" style="margin-top:8px">Сбросить журнал</button></div>`}
-  h+=`<div class="card mt"><button id="bt">Тест правил на истории</button>${S.bt?`<div style="margin-top:10px">${S.bt}</div>`:''}</div>`;
-  $('card').innerHTML=h;stripBar()}
+    h+=`<details class="card" data-w="stx"${op('stx')}><summary>Статистика · ${done.length} сделок · винрейт ${wr}% · итог ${R>0?'+':''}${R}R</summary><div class="g" style="margin:8px 0"><div>Сделок<span>${done.length}</span></div><div>Тейк / стоп<span>${w} / ${l}</span></div><div>Винрейт<span>${wr}%</span></div><div>Итог<span>${R>0?'+':''}${R}R</span></div></div>${by?'По монетам (тейк/всего): '+by:''}<div style="margin-top:8px">`+JR.slice(-10).reverse().map(j=>`<div class="jr${S.selJ==j.key?' sl':''}" data-j="${j.key}">${new Date(j.t+DUR[j.tf]).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} ${j.sym} ${TFL[j.tf]} ${j.d=='B'?'▲':'▼'} ${j.name} ${tg(j)}: ${{act:'в работе',tp:'тейк +2R',sl:'стоп −1R',exp:'закрыта'}[j.st]}${j.hide&&j.st!='act'?' · скрыта':''}</div>`).join('')+`</div><button id="jrc" style="margin-top:8px">Сбросить журнал</button></details>`}
+  h+=`<details class="card" data-w="btx"${op('btx')}><summary>Тест правил на истории</summary><button id="bt" style="margin-top:10px">Запустить тест</button>${S.bt?`<div class="mt" style="margin-top:10px">${S.bt}</div>`:''}</details>`;
+  $('card').innerHTML=h;document.querySelectorAll('#card details').forEach(d=>d.addEventListener('toggle',()=>{S.wo=S.wo||{};S.wo[d.dataset.w]=d.open}));stripBar()}
 // ---------- уведомления ----------
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',8000);navigator.vibrate&&navigator.vibrate([200,100,200])}
 function notify(sym,s,c){if(SRV())return;const key=`${sym}|${S.tf}|${c.at(-2).t}|${s.d}`,seen=ls.get('seen');if(seen==key||seen.split(',').includes(key))return;
@@ -204,35 +213,35 @@ function track(sym,c,tf=S.tf){if(SRV())return;let ch=0;for(const j of JR){if(j.s
   if(j.st!='act'){ch=1;toast(`${sym}: сделка закрыта, ${j.st=='tp'?'тейк':j.st=='sl'?'стоп':'срок истёк'}`)}}
   if(ch)svJR()}
 const fR=v=>(v>0?'+':'')+v+'R';
-function sim(c,i,x,m){const B=x.d=='B',R=Math.abs(x.E-x.SL),tp=B?x.E+m*R:x.E-m*R;let n=0;
-  for(let k=i+1;k<c.length;k++){n++;const sl=B?c[k].l<=x.SL:c[k].h>=x.SL,t=B?c[k].h>=tp:c[k].l<=tp;if(sl)return'sl';if(t)return'tp';if(n>60)return'exp'}return'open'}
-function bt(c,tf,o){const r={n:0,tp:0,sl:0,open:0,m:{}},used=new Set();for(const m of MULTS)r.m[m]={tp:0,sl:0,open:0,fee:0};
+function bt(c,tf,o,h1){const r={trades:[]};
   for(let i=60;i<c.length-1;i++){const cc=c.slice(0,i+1),x=analyze(cc,[],false,[],tf,o);if(x.none)continue;
-    if(o&&o.once&&x.sid){if(used.has(x.sid))continue;used.add(x.sid)}
+    if(o&&o.htf&&h1){const d=htfDir(h1,c[i].t+DUR[tf]);if(!(x.d=='B'&&d==1||x.d=='S'&&d==-1))continue}
     const B=x.d=='B';let res='open',k=i+1,n=0;
     for(;k<c.length;k++){n++;const sl=B?c[k].l<=x.SL:c[k].h>=x.SL,tp=B?c[k].h>=x.TP:c[k].l<=x.TP;if(sl){res='sl';break}if(tp){res='tp';break}if(n>60){res='exp';break}}
-    r.n++;if(res=='tp'||res=='sl')r[res]++;else r.open++;
-    const fee=FEE*x.E/Math.abs(x.E-x.SL);for(const m of MULTS){const q=sim(c,i,x,m),z=r.m[m];if(q=='tp'||q=='sl'){z[q]++;z.fee+=fee}else z.open++}
-    i=k}
+    r.trades.push({i,res,fee:FEE*x.E/Math.abs(x.E-x.SL)});i=k}
   return r}
+// тренд на 1ч по структуре: последний максимум и минимум выше предыдущих = вверх (1), ниже = вниз (-1), иначе 0
+function htfDir(h1,T){let lo=0,hi=h1.length-1,q=-1;while(lo<=hi){const m=(lo+hi)>>1;if(h1[m].t+36e5<=T){q=m;lo=m+1}else hi=m-1}
+  if(q<10)return 0;const W=h1.slice(Math.max(0,q-60),q+1),{H,L}=swings(W,W.length-1);if(H.length<2||L.length<2)return 0;
+  const hh=W[H.at(-1)].h-W[H.at(-2)].h,ll=W[L.at(-1)].l-W[L.at(-2)].l;return hh>0&&ll>0?1:hh<0&&ll<0?-1:0}
+const sumT=(L,from,to)=>{const t=L.filter(z=>z.i>=from&&z.i<to&&(z.res=='tp'||z.res=='sl')),tp=t.filter(z=>z.res=='tp').length,sl=t.length-tp,R=tp*2-sl;return{n:t.length,tp,sl,R,Rf:R-t.reduce((a,z)=>a+z.fee,0)}};
 async function klMore(sym,iv,pages){let all;
   try{all=await kl(sym,iv,0,1440)}catch(e){all=await kl(sym,iv)}
   if(all.length<=500)for(let p=1;p<pages;p++){try{const m=await kl(sym,iv,all[0].t-1);if(!m.length||m.at(-1).t>=all[0].t)break;all=[...m,...all];await new Promise(r=>setTimeout(r,60))}catch(e){break}}
   return all}
-const VAR=[['A · как в PDF',{pull:.2}],['B · откат не меньше 50%',{pull:.5}],['C · откат дошёл до уровня 1-го макс/мин',{pull:.2,retest:1}],['D · до уровня и закрытие за ним',{pull:.2,retest:1,hold:1}],['E · как в PDF, одна сделка на структуру',{pull:.2,once:1}]];
-const BT_VARS=[0]; // какие варианты структуры считать: 0 = A (как в PDF); добавьте 1–4, чтобы вернуть B–E
-const MULTS=[1,1.5,2,3],FEE=0.001; // тейк 1:m; комиссия круга (вход+выход) 0.1% = 2×0.05% как тейкер
+const VAR=[['Как сейчас (структура по PDF)',{pull:.2}],['+ волна не меньше 3 ATR',{pull:.2,minLeg:3}],['+ волна не меньше 5 ATR',{pull:.2,minLeg:5}],['+ тренд на 1ч по направлению сделки',{pull:.2,htf:1}],['+ волна 3 ATR и тренд на 1ч',{pull:.2,minLeg:3,htf:1}]];
+const FEE=0.001; // комиссия круга (вход+выход) 0.1% = 2×0.05% как тейкер
 const fR1=v=>{v=Math.round(v*10)/10;return(v>0?'+':'')+v+'R'};
 async function runBT(){S.bt='загружаю историю…';panel();
-  try{const data=[];for(const sym of SYMS)data.push([sym,(await klMore(sym,'15m',6)).slice(0,-1)]);
-    const days=Math.round(data[0][1].length*15/1440),out=[];let base=null;
-    for(const[nm,o]of VAR.filter((_,i)=>BT_VARS.includes(i))){S.bt='считаю: '+nm+'…';panel();await new Promise(r=>setTimeout(r,20));
-      const rows=data.map(([sym,c])=>[sym,bt(c,'15m',o)]),T=rows.reduce((a,[,r])=>({tp:a.tp+r.tp,sl:a.sl+r.sl,n:a.n+r.n,open:a.open+r.open}),{tp:0,sl:0,n:0,open:0}),d=T.tp+T.sl;
-      if(!base)base=rows;
-      out.push(`<b style="color:#fff">${nm}</b> (тейк 1:2)<br>`+rows.map(([m,r])=>`${m}: тейк ${r.tp}, стоп ${r.sl}, итог ${fR(r.tp*2-r.sl)}`).join('<br>')+`<br>Всего: сигналов ${T.n}, тейк ${T.tp}, стоп ${T.sl}${T.open?', без итога '+T.open:''}${d?`, винрейт ${Math.round(T.tp/d*100)}%, итог ${fR(T.tp*2-T.sl)}`:''}`)}
-    const tk=MULTS.map(m=>{const T=base.reduce((a,[,r])=>({tp:a.tp+r.m[m].tp,sl:a.sl+r.m[m].sl,open:a.open+r.m[m].open,fee:a.fee+r.m[m].fee}),{tp:0,sl:0,open:0,fee:0}),d=T.tp+T.sl,R=T.tp*m-T.sl;
-      return `<b style="color:#fff">Тейк 1:${m}</b>: тейк ${T.tp}, стоп ${T.sl}${T.open?', без итога '+T.open:''}, винрейт ${d?Math.round(T.tp/d*100):0}% (безубыток ${Math.round(100/(1+m))}%)<br>итог ${fR1(R)}, с комиссией ≈ ${fR1(R-T.fee)}<br>`+base.map(([s,r])=>s+' '+fR1(r.m[m].tp*m-r.m[m].sl)).join(' · ')}).join('<br><br>');
-    S.bt='Данные: около '+days+' суток на монету ('+data[0][1].length+' свечей).'+(days<8?' BingX отдал только короткую историю, выборка маленькая.':'')+' Только структуры на 15м.<br><br>'+out.join('<br><br>')+'<br><br><b style="color:#fff">Сравнение тейка на тех же входах</b><br>'+tk+'<br><br>Комиссия 0.05% за сторону (как тейкер), проскальзывание не учтено. Если стоп и тейк в одной свече, считается стоп. На 1ч торгуем только от ваших нарисованных зон, в статистику они не входят.'}
+  try{const data=[];for(const sym of SYMS){const c=(await klMore(sym,'15m',6)).slice(0,-1),h=(await klMore(sym,'1h',6)).slice(0,-1);data.push({c,h,mid:Math.floor(c.length/2)})}
+    const days=Math.round(data[0].c.length*15/1440),out=[];let base=null;
+    for(const[nm,o]of VAR){S.bt='считаю: '+nm+'…';panel();await new Promise(r=>setTimeout(r,20));
+      const L=data.map(d=>bt(d.c,'15m',o,d.h).trades),
+        agg=(a,b)=>L.reduce((s,l,k)=>{const z=sumT(l,a(k),b(k));return{n:s.n+z.n,tp:s.tp+z.tp,sl:s.sl+z.sl,R:s.R+z.R,Rf:s.Rf+z.Rf}},{n:0,tp:0,sl:0,R:0,Rf:0}),
+        all=agg(()=>0,()=>1e9),f1=agg(()=>0,k=>data[k].mid),f2=agg(k=>data[k].mid,()=>1e9);
+      if(!base)base={f1,f2};
+      out.push(`<b style="color:#fff">${nm}</b><br>Сделок ${all.n}: тейк ${all.tp}, стоп ${all.sl}, винрейт ${all.n?Math.round(all.tp/all.n*100):0}%<br>Итог ${fR1(all.R)}, с комиссией ≈ ${fR1(all.Rf)}<br>1-я половина: ${fR1(f1.R)} (с ком. ${fR1(f1.Rf)}), сделок ${f1.n}<br>2-я половина: ${fR1(f2.R)} (с ком. ${fR1(f2.Rf)}), сделок ${f2.n}`+(base.f1===f1?'':`<br>Лучше «как сейчас» с комиссией: 1-я ${fR1(f1.Rf-base.f1.Rf)}, 2-я ${fR1(f2.Rf-base.f2.Rf)}`))}
+    S.bt='Данные: около '+days+' суток на монету ('+data[0].c.length+' свечей).'+(days<8?' BingX отдал только короткую историю, выборка маленькая.':'')+' Структуры на 15м, тейк 1:2, безубыток при винрейте 33%.<br><br>'+out.join('<br><br>')+'<br><br>Половины это первая и вторая части периода. ATR это средний размер свечи за 14 штук: «волна не меньше 3 ATR» значит, что волна не короче трёх таких свечей. Фильтр что-то даёт, только если он лучше «как сейчас» в обеих половинах. Комиссия 0.05% за сторону, проскальзывание не учтено. Фильтры пока только в тесте, на сервере их нет.'}
   catch(e){S.bt='Не удалось загрузить историю: '+e.message}
   panel()}
 // ---------- загрузка ----------
