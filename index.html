@@ -132,7 +132,7 @@ function swings(c,end){const H=[],L=[];for(let j=2;j<=end-2;j++){let h=1,l=1;
 const MIN_STOP=0.004,NIGHT_FROM=0,NIGHT_TO=8,TZ_H=3; // стоп не меньше 0.4%; ночь = 00:00–08:00 по UTC+3
 // Структура по PDF: 2-й максимум выше 1-го (или 2-й минимум ниже 1-го), откат, паттерн.
 // pull: минимальный откат (доля волны); retest: откат дошёл до уровня 1-го макс/мин; hold: закрытие за этим уровнем
-const ST={pull:.2,retest:0,hold:0,minLeg:0}; // minLeg: минимальная длина волны в ATR (средний размер свечи за 14), 0 = без фильтра
+const ST={pull:.2,retest:0,hold:0,minLeg:3}; // minLeg: минимальная длина волны в ATR (средний размер свечи за 14), 0 = без фильтра
 const isNight=t=>{const h=new Date(t+TZ_H*36e5).getUTCHours();return h>=NIGHT_FROM&&h<NIGHT_TO};
 function trend(c,i,o=ST){
   const off=Math.max(0,i-150),W=off?c.slice(off,i+1):c,n=W.length-1;if(n<6)return null;
@@ -229,19 +229,19 @@ async function klMore(sym,iv,pages){let all;
   try{all=await kl(sym,iv,0,1440)}catch(e){all=await kl(sym,iv)}
   if(all.length<=500)for(let p=1;p<pages;p++){try{const m=await kl(sym,iv,all[0].t-1);if(!m.length||m.at(-1).t>=all[0].t)break;all=[...m,...all];await new Promise(r=>setTimeout(r,60))}catch(e){break}}
   return all}
-const VAR=[['Как сейчас (структура по PDF)',{pull:.2}],['+ волна не меньше 3 ATR',{pull:.2,minLeg:3}],['+ волна не меньше 5 ATR',{pull:.2,minLeg:5}],['+ тренд на 1ч по направлению сделки',{pull:.2,htf:1}],['+ волна 3 ATR и тренд на 1ч',{pull:.2,minLeg:3,htf:1}]];
+const VAR=[['Без фильтра волны (как было раньше)',{pull:.2,minLeg:0}],['Волна не меньше 3 ATR (включено сейчас)',{pull:.2,minLeg:3}],['Волна не меньше 5 ATR',{pull:.2,minLeg:5}],['Волна 3 ATR и тренд на 1ч (только в тесте)',{pull:.2,minLeg:3,htf:1}]];
 const FEE=0.001; // комиссия круга (вход+выход) 0.1% = 2×0.05% как тейкер
 const fR1=v=>{v=Math.round(v*10)/10;return(v>0?'+':'')+v+'R'};
+const pt=z=>{if(!z.n)return'—';const v=Math.round(z.Rf/z.n*100)/100;return(v>0?'+':'')+v.toFixed(2)+'R'}; // результат на одну сделку с комиссией
 async function runBT(){S.bt='загружаю историю…';panel();
   try{const data=[];for(const sym of SYMS){const c=(await klMore(sym,'15m',6)).slice(0,-1),h=(await klMore(sym,'1h',6)).slice(0,-1);data.push({c,h,mid:Math.floor(c.length/2)})}
-    const days=Math.round(data[0].c.length*15/1440),out=[];let base=null;
+    const days=Math.round(data[0].c.length*15/1440),out=[];
     for(const[nm,o]of VAR){S.bt='считаю: '+nm+'…';panel();await new Promise(r=>setTimeout(r,20));
       const L=data.map(d=>bt(d.c,'15m',o,d.h).trades),
         agg=(a,b)=>L.reduce((s,l,k)=>{const z=sumT(l,a(k),b(k));return{n:s.n+z.n,tp:s.tp+z.tp,sl:s.sl+z.sl,R:s.R+z.R,Rf:s.Rf+z.Rf}},{n:0,tp:0,sl:0,R:0,Rf:0}),
         all=agg(()=>0,()=>1e9),f1=agg(()=>0,k=>data[k].mid),f2=agg(k=>data[k].mid,()=>1e9);
-      if(!base)base={f1,f2};
-      out.push(`<b style="color:#fff">${nm}</b><br>Сделок ${all.n}: тейк ${all.tp}, стоп ${all.sl}, винрейт ${all.n?Math.round(all.tp/all.n*100):0}%<br>Итог ${fR1(all.R)}, с комиссией ≈ ${fR1(all.Rf)}<br>1-я половина: ${fR1(f1.R)} (с ком. ${fR1(f1.Rf)}), сделок ${f1.n}<br>2-я половина: ${fR1(f2.R)} (с ком. ${fR1(f2.Rf)}), сделок ${f2.n}`+(base.f1===f1?'':`<br>Лучше «как сейчас» с комиссией: 1-я ${fR1(f1.Rf-base.f1.Rf)}, 2-я ${fR1(f2.Rf-base.f2.Rf)}`))}
-    S.bt='Данные: около '+days+' суток на монету ('+data[0].c.length+' свечей).'+(days<8?' BingX отдал только короткую историю, выборка маленькая.':'')+' Структуры на 15м, тейк 1:2, безубыток при винрейте 33%.<br><br>'+out.join('<br><br>')+'<br><br>Половины это первая и вторая части периода. ATR это средний размер свечи за 14 штук: «волна не меньше 3 ATR» значит, что волна не короче трёх таких свечей. Фильтр что-то даёт, только если он лучше «как сейчас» в обеих половинах. Комиссия 0.05% за сторону, проскальзывание не учтено. Фильтры пока только в тесте, на сервере их нет.'}
+      out.push(`<b style="color:#fff">${nm}</b><br>Сделок ${all.n}: тейк ${all.tp}, стоп ${all.sl}, винрейт ${all.n?Math.round(all.tp/all.n*100):0}%<br>Итог ${fR1(all.R)}, с комиссией ≈ ${fR1(all.Rf)}<br>1-я половина: ${fR1(f1.R)} (с ком. ${fR1(f1.Rf)}), сделок ${f1.n}<br>2-я половина: ${fR1(f2.R)} (с ком. ${fR1(f2.Rf)}), сделок ${f2.n}`+`<br><b style="color:#fff">На сделку с комиссией: всего ${pt(all)}, 1-я ${pt(f1)}, 2-я ${pt(f2)}</b>`)}
+    S.bt='Данные: около '+days+' суток на монету ('+data[0].c.length+' свечей).'+(days<8?' BingX отдал только короткую историю, выборка маленькая.':'')+' Структуры на 15м, тейк 1:2, безубыток при винрейте 33%.<br><br>'+out.join('<br><br>')+'<br><br>Половины это первая и вторая части периода. ATR это средний размер свечи за 14 штук: «волна не меньше 3 ATR» значит, что волна не короче трёх таких свечей. Главное число это «на сделку с комиссией»: фильтр что-то даёт, если оно выше, чем у варианта без фильтра, в обеих половинах и сделок хотя бы 30. Итог в R сравнивать нельзя: у фильтра с меньшим числом сделок меньше комиссий, и он выглядит лучше даже без пользы. Комиссия 0.05% за сторону, проскальзывание не учтено. Фильтр волны 3 ATR работает в приложении и на сервере, тренд на 1ч пока только в тесте.'}
   catch(e){S.bt='Не удалось загрузить историю: '+e.message}
   panel()}
 // ---------- загрузка ----------
