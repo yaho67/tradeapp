@@ -93,8 +93,8 @@ async function pushOn(){const set=t=>$('pst').textContent=t;
   catch(e){set('Ошибка: '+e.message)}}
 $('px').value=ls.get('px');$('srv').value=ls.get('srv');$('srv').onchange=e=>{ls.set('srv',e.target.value.trim());syncSrv();pullJR().then(()=>{panel();draw()})};$('tok').value=tok();$('tok').onchange=e=>ls.set('tok',e.target.value.trim());$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};
 $('dep').value=ls.get('dep');$('rk').value=ls.get('rk')||'1';$('dep').onchange=e=>{ls.set('dep',e.target.value);panel()};$('rk').onchange=e=>{ls.set('rk',e.target.value);panel()};
-async function kl(sym,iv){
-  const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=500`,px=ls.get('px');
+async function kl(sym,iv,end){
+  const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=500${end?'&endTime='+end:''}`,px=ls.get('px');
   let r;try{r=await fetch(u)}catch(e){if(!px)throw e;r=await fetch(px+encodeURIComponent(u))}
   const j=await r.json();if(!j.data)throw new Error(j.msg||'нет данных');
   return j.data.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close})).sort((a,b)=>a.t-b.t)}
@@ -123,23 +123,28 @@ function swings(c,end){const H=[],L=[];for(let j=2;j<=end-2;j++){let h=1,l=1;
   if(h)H.push(j);if(l)L.push(j)}return{H,L}}
 // ---- фильтры: общие для приложения и сервера ----
 const MIN_STOP=0.004,NIGHT_FROM=0,NIGHT_TO=8,TZ_H=3; // стоп не меньше 0.4%; ночь = 00:00–08:00 по UTC+3
+// Структура по PDF: 2-й максимум выше 1-го (или 2-й минимум ниже 1-го), откат, паттерн.
+// pull: минимальный откат (доля волны); retest: откат дошёл до уровня 1-го макс/мин; hold: закрытие за этим уровнем
+const ST={pull:.2,retest:0,hold:0};
 const isNight=t=>{const h=new Date(t+TZ_H*36e5).getUTCHours();return h>=NIGHT_FROM&&h<NIGHT_TO};
-function trend(c,i){const{H,L}=swings(c,i),a=c[i],p=c[i-1];if(H.length<2||L.length<2)return null;
-  const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2),lb=L.filter(j=>j<h2).at(-1),lo=Math.min(a.l,p.l),hi=Math.max(a.h,p.h);
-  // вверх: L0 → H1 → L (выше L0) → H2 (выше H1) → откат к пробитому уровню H1, свеча закрылась выше него
-  if(lb!==undefined&&lb>h1&&c[h2].h>c[h1].h&&i-h2<=20){const l0=L.filter(j=>j<h1).at(-1);
-    if(l0!==undefined&&c[lb].l>c[l0].l){const leg=c[h2].h-c[lb].l,rt=(c[h2].h-lo)/leg;
-      if(leg>0&&rt<1&&lo<=c[h1].h&&a.c>=c[h1].h)return{d:'B',p1:c[h1].h,p2:c[h2].h,pb:c[lb].l,rt,lv:c[h1].h,pts:[[l0,c[l0].l],[h1,c[h1].h],[lb,c[lb].l],[h2,c[h2].h],[i,a.l]]}}}
-  // вниз: H0 → L1 → H (ниже H0) → L2 (ниже L1) → откат к пробитому уровню L1, свеча закрылась ниже него
+function trend(c,i,o=ST){
+  const off=Math.max(0,i-150),W=off?c.slice(off,i+1):c,n=W.length-1;if(n<6)return null;
+  const{H,L}=swings(W,n),a=W[n],p=W[n-1];if(H.length<2||L.length<2)return null;
+  const h2=H.at(-1),h1=H.at(-2),l2=L.at(-1),l1=L.at(-2),lb=L.filter(j=>j<h2).at(-1),lo=Math.min(a.l,p.l),hi=Math.max(a.h,p.h),pull=o.pull==null?.2:o.pull;
+  // вверх: 1-й макс H1 → откат L → 2-й макс H2 выше H1 → откат к входу, паттерн
+  if(lb!==undefined&&lb>h1&&W[h2].h>W[h1].h&&n-h2<=20){const leg=W[h2].h-W[lb].l,rt=(W[h2].h-lo)/leg;
+    if(leg>0&&rt>=pull&&rt<1&&(!o.retest||lo<=W[h1].h)&&(!o.hold||a.c>=W[h1].h)){const l0=L.filter(j=>j<h1).at(-1);
+      return{d:'B',p1:W[h1].h,p2:W[h2].h,pb:W[lb].l,rt,lv:W[h1].h,touched:lo<=W[h1].h,sid:W[h2].t,pts:[...(l0!==undefined?[[l0+off,W[l0].l]]:[]),[h1+off,W[h1].h],[lb+off,W[lb].l],[h2+off,W[h2].h],[i,a.l]]}}}
+  // вниз: 1-й мин L1 → отскок H → 2-й мин L2 ниже L1 → откат к входу, паттерн
   const hb=H.filter(j=>j<l2).at(-1);
-  if(hb!==undefined&&hb>l1&&c[l2].l<c[l1].l&&i-l2<=20){const h0=H.filter(j=>j<l1).at(-1);
-    if(h0!==undefined&&c[hb].h<c[h0].h){const leg=c[hb].h-c[l2].l,rt=(hi-c[l2].l)/leg;
-      if(leg>0&&rt<1&&hi>=c[l1].l&&a.c<=c[l1].l)return{d:'S',p1:c[l1].l,p2:c[l2].l,pb:c[hb].h,rt,lv:c[l1].l,pts:[[h0,c[h0].h],[l1,c[l1].l],[hb,c[hb].h],[l2,c[l2].l],[i,a.h]]}}}
+  if(hb!==undefined&&hb>l1&&W[l2].l<W[l1].l&&n-l2<=20){const leg=W[hb].h-W[l2].l,rt=(hi-W[l2].l)/leg;
+    if(leg>0&&rt>=pull&&rt<1&&(!o.retest||hi>=W[l1].l)&&(!o.hold||a.c<=W[l1].l)){const h0=H.filter(j=>j<l1).at(-1);
+      return{d:'S',p1:W[l1].l,p2:W[l2].l,pb:W[hb].h,rt,lv:W[l1].l,touched:hi>=W[l1].l,sid:W[l2].t,pts:[...(h0!==undefined?[[h0+off,W[h0].h]]:[]),[l1+off,W[l1].l],[hb+off,W[hb].h],[l2+off,W[l2].l],[i,a.h]]}}}
   return null}
-function analyze(c,dr,auto,az,tf=S.tf){
+function analyze(c,dr,auto,az,tf=S.tf,o=ST){
   const i=c.length-1,a=c[i],p=c[i-1];
   if(isNight(a.t+DUR[tf]))return{none:'Ночное время (00:00–08:00 по UTC+3): сигналы не берём.'};
-  const P=pats(c,i),tr=tf=='15m'?trend(c,i):null,zOK=tf=='1h';
+  const P=pats(c,i),tr=P.length&&tf=='15m'?trend(c,i,o):null,zOK=tf=='1h';
   const Z=dr.filter(d=>d.k=='Z'&&d.t1<=a.t).map(d=>({lo:Math.min(d.p1,d.p2),hi:Math.max(d.p1,d.p2),src:'ваша зона'}));
   if(auto)for(const z of az)Z.push({...z,src:'авто-зона'});
   if(!P.length)return{none:'На последней закрытой свече нет торгуемого паттерна. Ждём.'};
@@ -156,11 +161,11 @@ function analyze(c,dr,auto,az,tf=S.tf){
   const opp=Z.filter(z=>B?z.lo>E:z.hi<E).sort((x,y)=>B?x.lo-y.lo:y.hi-x.hi)[0];
   const tz=opp?(B?opp.lo:opp.hi):null,rr=tz?Math.abs(tz-E)/R:null,why=[],kinds=[];
   if(b.z){kinds.push('z');why.push(`<b class="z">Зона.</b> Свеча коснулась зоны ${fmt(b.z.lo)}–${fmt(b.z.hi)} (${b.z.src}). Цена пришла ${b.ty=='S'?'сверху, зона работает как поддержка, от неё покупаем':'снизу, зона работает как сопротивление, от неё продаём'}. Закрытие ${b.ty=='S'?'не ниже нижней':'не выше верхней'} границы, зона удержалась.`)}
-  if(ts){kinds.push('s');const up=ts.d=='B';why.push(`<b class="s">Структура ${up?'вверх':'вниз'}.</b> ${up?'2-й максимум':'2-й минимум'} ${fmt(ts.p2)} ${up?'выше':'ниже'} 1-го (${fmt(ts.p1)}), ${up?'минимумы растут':'максимумы снижаются'}. Откат ${(ts.rt*100).toFixed(0)}% волны дошёл до пробитого уровня ${fmt(ts.lv)}, свеча закрылась ${up?'выше':'ниже'} него, уровень удержался. ${up?'Минимум':'Максимум'} ${fmt(ts.pb)} не сломан. Траектория показана на графике.`)}
+  if(ts){kinds.push('s');const up=ts.d=='B';why.push(`<b class="s">Структура ${up?'вверх':'вниз'}.</b> ${up?'2-й максимум':'2-й минимум'} ${fmt(ts.p2)} ${up?'выше':'ниже'} 1-го (${fmt(ts.p1)}). Откат ${(ts.rt*100).toFixed(0)}% волны${ts.touched?`, цена вернулась к уровню 1-го ${up?'максимума':'минимума'}`:''}; ${up?'минимум':'максимум'} ${fmt(ts.pb)} не сломан. Входим на откате, не на пике. Траектория показана на графике.`)}
   why.push(`<b>Сигнал.</b> ${b.name} на ${B?'покупку':'продажу'}: ${b.det}.`);
   why.push(`<b>Направление совпадает</b> с ${b.z?(B?'поддержкой':'сопротивлением'):'направлением структуры'}${b.z&&ts?' и со структурой':''}, поэтому вход разрешён.`);
   why.push(`<b>Риск.</b> Стоп ${fmt(SL)} за ${b.name=='Пин-бар'?'шипом':'паттерном'}, тейк 1:2 = ${fmt(TP)}.${tz?` Ближайшая зона ${fmt(tz)} даёт 1:${rr.toFixed(1)}${rr<2?', это меньше 1:2, осторожно':''}.`:''}`);
-  return{d:b.d,name:b.name,E,SL,TP,tz,rr,why,i,kinds,pts:ts?ts.pts.map(([k,pr])=>({t:c[k].t,p:pr})):null}}
+  return{d:b.d,name:b.name,E,SL,TP,tz,rr,why,i,kinds,sid:ts?ts.sid:null,pts:ts?ts.pts.map(([k,pr])=>({t:c[k].t,p:pr})):null}}
 function rl(j){const dep=+ls.get('dep'),rk=+ls.get('rk')||1,dist=Math.abs(j.E-j.SL);if(!dep||!dist)return '';const ru=dep*rk/100,sz=ru/dist;
   return `<div class="mt" style="margin-top:8px">Риск ${rk}% = $${ru.toFixed(2)}. Объём позиции: ${sz>=1?sz.toFixed(2):sz.toPrecision(2)} ${j.sym} (≈ $${(sz*j.E).toFixed(0)}). Прибыль на тейке ≈ $${(ru*2).toFixed(2)}.</div>`}
 const tg=j=>(j.kinds||[]).map(k=>k=='z'?'<span class="z">от зоны</span>':'<span class="s">структура</span>').join(' + ');
@@ -199,18 +204,24 @@ function track(sym,c,tf=S.tf){if(SRV())return;let ch=0;for(const j of JR){if(j.s
   if(j.st!='act'){ch=1;toast(`${sym}: сделка закрыта, ${j.st=='tp'?'тейк':j.st=='sl'?'стоп':'срок истёк'}`)}}
   if(ch)svJR()}
 const fR=v=>(v>0?'+':'')+v+'R';
-function bt(c,tf){const r={n:0,tp:0,sl:0,open:0};
-  for(let i=60;i<c.length-1;i++){const cc=c.slice(0,i+1),x=analyze(cc,[],false,[],tf);if(x.none)continue;
+function bt(c,tf,o){const r={n:0,tp:0,sl:0,open:0},used=new Set();
+  for(let i=60;i<c.length-1;i++){const cc=c.slice(0,i+1),x=analyze(cc,[],false,[],tf,o);if(x.none)continue;
+    if(o&&o.once&&x.sid){if(used.has(x.sid))continue;used.add(x.sid)}
     const B=x.d=='B';let res='open',k=i+1,n=0;
     for(;k<c.length;k++){n++;const sl=B?c[k].l<=x.SL:c[k].h>=x.SL,tp=B?c[k].h>=x.TP:c[k].l<=x.TP;if(sl){res='sl';break}if(tp){res='tp';break}if(n>60){res='exp';break}}
     r.n++;if(res=='tp'||res=='sl')r[res]++;else r.open++;i=k}
   return r}
-async function runBT(){S.bt='считаю…';panel();
-  try{const out=[];
-    for(const tf of['15m']){const rows=[];for(const sym of SYMS){const c=await kl(sym,tf);await new Promise(r=>setTimeout(r,30));rows.push([sym,bt(c.slice(0,-1),tf)])}out.push([tf,rows])}
-    S.bt=out.map(([tf,rows])=>{const T=rows.reduce((a,[,r])=>({tp:a.tp+r.tp,sl:a.sl+r.sl,n:a.n+r.n,open:a.open+r.open}),{tp:0,sl:0,n:0,open:0}),d=T.tp+T.sl;
-      return `<b style="color:#fff">${TFL[tf]} · ${tf=='1h'?'от зон':'структуры'}</b><br>`+rows.map(([m,r])=>`${m}: сигналов ${r.n}, тейк ${r.tp}, стоп ${r.sl}, итог ${fR(r.tp*2-r.sl)}`).join('<br>')+`<br>Всего: сигналов ${T.n}, тейк ${T.tp}, стоп ${T.sl}${T.open?', без итога '+T.open:''}${d?`, винрейт ${Math.round(T.tp/d*100)}%, итог ${fR(T.tp*2-T.sl)}`:''}`}).join('<br><br>')
-      +'<br><br>Ориентир, не прогноз: 500 свечей 15м это около 5 суток. Тест проверяет только структуру на 15м. На 1ч торгуем только от ваших нарисованных зон, в статистику они не входят. Комиссии не учтены, если стоп и тейк в одной свече, считается стоп.'}
+async function klMore(sym,iv,pages){let all=await kl(sym,iv);
+  for(let p=1;p<pages;p++){try{const m=await kl(sym,iv,all[0].t-1);if(!m.length||m.at(-1).t>=all[0].t)break;all=[...m,...all];await new Promise(r=>setTimeout(r,60))}catch(e){break}}
+  return all}
+const VAR=[['A · как в PDF',{pull:.2}],['B · откат не меньше 50%',{pull:.5}],['C · откат дошёл до уровня 1-го макс/мин',{pull:.2,retest:1}],['D · до уровня и закрытие за ним',{pull:.2,retest:1,hold:1}],['E · как в PDF, одна сделка на структуру',{pull:.2,once:1}]];
+async function runBT(){S.bt='загружаю историю…';panel();
+  try{const data=[];for(const sym of SYMS)data.push([sym,(await klMore(sym,'15m',6)).slice(0,-1)]);
+    const days=Math.round(data[0][1].length*15/1440),out=[];
+    for(const[nm,o]of VAR){S.bt='считаю: '+nm+'…';panel();await new Promise(r=>setTimeout(r,20));
+      const rows=data.map(([sym,c])=>[sym,bt(c,'15m',o)]),T=rows.reduce((a,[,r])=>({tp:a.tp+r.tp,sl:a.sl+r.sl,n:a.n+r.n,open:a.open+r.open}),{tp:0,sl:0,n:0,open:0}),d=T.tp+T.sl;
+      out.push(`<b style="color:#fff">${nm}</b><br>`+rows.map(([m,r])=>`${m}: тейк ${r.tp}, стоп ${r.sl}, итог ${fR(r.tp*2-r.sl)}`).join('<br>')+`<br>Всего: сигналов ${T.n}, тейк ${T.tp}, стоп ${T.sl}${T.open?', без итога '+T.open:''}${d?`, винрейт ${Math.round(T.tp/d*100)}%, итог ${fR(T.tp*2-T.sl)}`:''}`)}
+    S.bt='Данные: около '+days+' суток на монету. Только структуры на 15м, тейк 1:2, безубыток при винрейте 33%.<br><br>'+out.join('<br><br>')+'<br><br>Ориентир, не прогноз. Комиссии не учтены, если стоп и тейк в одной свече, считается стоп. На 1ч торгуем только от ваших зон, в статистику они не входят.'}
   catch(e){S.bt='Не удалось загрузить историю: '+e.message}
   panel()}
 // ---------- загрузка ----------
