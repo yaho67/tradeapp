@@ -125,6 +125,7 @@ input:focus{outline:0;box-shadow:0 0 0 2px rgba(244,243,239,.5)}
 #cal .cd.p{background:linear-gradient(150deg,#37b88d,#1f8566);color:#f0fff9;box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 6px 14px rgba(31,133,102,.3)}
 #cal .cd.l{background:linear-gradient(150deg,#d9666f,#a94650);color:#fff3f4;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 14px rgba(169,70,80,.3)}
 #cal .cd.z{background:rgba(255,255,255,.14)}
+#cal .cd{position:relative}#cal .cd.au::after{content:'';position:absolute;top:6px;right:6px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6}
 #cal .cd.td{box-shadow:0 0 0 2px var(--ac)}#cal .cd.p.td,#cal .cd.l.td{box-shadow:0 0 0 2px var(--ac),0 6px 14px rgba(0,0,0,.3)}
 #pe{position:fixed;inset:0;z-index:25;background:rgba(10,10,9,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;opacity:0;transition:opacity .35s var(--ease)}
 #pe[hidden]{display:none}#pe.on{opacity:1}
@@ -135,6 +136,11 @@ input:focus{outline:0;box-shadow:0 0 0 2px rgba(244,243,239,.5)}
 .sgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 #pe .sgs button{padding:12px;border-radius:14px;color:var(--tx3);font-weight:600}
 #pe .sgs button.on.p{background:linear-gradient(150deg,#37b88d,#1f8566);color:#f0fff9}#pe .sgs button.on.l{background:linear-gradient(150deg,#d9666f,#a94650);color:#fff3f4}
+#petr{display:none;margin:0 0 12px;max-height:32vh;overflow:auto;padding:4px 14px;background:var(--in);border-radius:16px}
+.tr{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--hl);font-size:14px}.tr:first-child{border-top:0}
+.tr span:last-child{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.trs{display:flex;justify-content:space-between;padding:10px 0 6px;border-top:1px solid var(--bd);font-weight:700}
+#pecap{margin:0 2px 10px;line-height:1.4}
 #pa{font-size:20px;font-weight:600;text-align:center;padding:14px}
 .peb{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;margin-top:14px}#pe .peb button{padding:13px 8px}
 #pe .peb button.pri{background:var(--ac);color:var(--acx);font-weight:700}
@@ -152,17 +158,19 @@ input:focus{outline:0;box-shadow:0 0 0 2px rgba(244,243,239,.5)}
 <h2>Настройки<button id="setx">Закрыть</button></h2>
 <label>Депозит, $ (для расчёта объёма позиции)</label><input id="dep" type="number" inputmode="decimal">
 <label>Риск на сделку, %</label><input id="rk" type="number" inputmode="decimal">
+<label>Комиссия за круг (вход+выход), %</label><input id="fee" type="number" inputmode="decimal" placeholder="0.1">
 <label>Адрес сервера уведомлений</label><input id="srv" placeholder="https://zones-push.….workers.dev">
 <label>Ключ доступа (одинаковый на всех ваших устройствах)</label><input id="tok">
 <div style="display:flex;gap:8px;margin-top:14px"><button id="pushon">Включить push</button><button id="pusht">Тест push</button></div><div class="mt" id="pst" style="margin-top:8px"></div>
 <label class="sw"><span>Звуки</span><input type="checkbox" id="snd"><i></i></label>
+<label class="sw"><span>Календарь считает сделки бота</span><input type="checkbox" id="pau"><i></i></label>
 <details><summary>Дополнительно</summary><label>Прокси для данных BingX (если график не грузится)</label><input id="px" placeholder="https://…workers.dev/?url="></details>
 </div>
 <div id="tools"><button id="th" aria-label="Инструменты"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div id="tp" class="tl"></div></div>
 <button id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <button id="cbtn" aria-label="Календарь PnL"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
 <div id="cal" hidden><div class="cth"><div class="cth1"><b>Календарь PnL</b><button id="calx">Закрыть</button></div><div class="cy" id="calh"></div></div><div id="calb"></div></div>
-<div id="pe" hidden><div class="sh"><b id="pdt"></b><div class="sgs"><button data-sg="1" class="p">Прибыль</button><button data-sg="-1" class="l">Убыток</button></div><input id="pa" type="text" inputmode="decimal" placeholder="Сумма, $" autocomplete="off"><div class="peb"><button id="pesave" class="pri">Сохранить</button><button id="pedel">Удалить</button><button id="pex">Отмена</button></div></div></div>
+<div id="pe" hidden><div class="sh"><b id="pdt"></b><div id="petr"></div><div class="mt" id="pecap"></div><div class="sgs"><button data-sg="1" class="p">Прибыль</button><button data-sg="-1" class="l">Убыток</button></div><input id="pa" type="text" inputmode="decimal" placeholder="Сумма, $" autocomplete="off"><div class="peb"><button id="pesave" class="pri">Сохранить</button><button id="pedel">Удалить</button><button id="pex">Отмена</button></div></div></div>
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id),DUR={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5},TFL={'15m':'15м','1h':'1ч','4h':'4ч','1d':'1д'},SYMS=['BTC','ETH','SOL'],PW=50;
@@ -192,7 +200,7 @@ async function pushOn(){const set=t=>$('pst').textContent=t;
     const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(k)});await srv('/subscribe',sub.toJSON());syncSrv();await pullJR();panel();draw();set('Push включён. Нажмите «Тест push».')}
   catch(e){set('Ошибка: '+e.message)}}
 $('px').value=ls.get('px');$('srv').value=ls.get('srv');$('srv').onchange=e=>{ls.set('srv',e.target.value.trim());syncSrv();pnlPull();pullJR().then(()=>{panel();draw()})};$('tok').value=tok();$('tok').onchange=e=>ls.set('tok',e.target.value.trim());$('px').onchange=e=>{ls.set('px',e.target.value.trim());load()};
-$('dep').value=ls.get('dep');$('rk').value=ls.get('rk')||'1';$('dep').onchange=e=>{ls.set('dep',e.target.value);panel()};$('rk').onchange=e=>{ls.set('rk',e.target.value);panel()};
+$('dep').value=ls.get('dep');$('rk').value=ls.get('rk')||'1';$('dep').onchange=e=>{ls.set('dep',e.target.value);panel();if(!$('cal').hidden)renderCal()};$('rk').onchange=e=>{ls.set('rk',e.target.value);panel();if(!$('cal').hidden)renderCal()};
 async function kl(sym,iv,end,lim){
   const u=`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${sym}-USDT&interval=${iv}&limit=${lim||500}${end?'&endTime='+end:''}`,px=ls.get('px');
   let r;try{r=await fetch(u)}catch(e){if(!px)throw e;r=await fetch(px+encodeURIComponent(u))}
@@ -274,10 +282,10 @@ const chips=j=>`<span class="chip c">${j.sym}</span><span class="chip ${j.d}">${
 function card(j){const o=S.wo&&S.wo['w'+j.key],st={act:'сигнал зафиксирован',tp:'закрыта: тейк +2R',sl:'закрыта: стоп −1R',exp:'закрыта вручную или по сроку'}[j.st],seen=S.seen||(S.seen=new Map());if(!seen.has(j.key))seen.set(j.key,Date.now());const el=Date.now()-seen.get(j.key),an=el<700;
   return `<div class="card ${j.d}${an?' in':''}"${an&&el>16?` style="animation-delay:-${el}ms"`:''} data-fj="${j.key}"><div class="ch">${chips(j)}<button class="ar${o?' open':''}" data-why="${j.key}" aria-label="Почему этот сигнал"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
   <div class="g3"><div>ВХОД<span>${fmt(j.E)}</span></div><div class="sl">SL<span>${fmt(j.SL)}</span></div><div class="tp">TP<span>${fmt(j.TP)}</span></div></div>
-  <div class="mt inf"><span>${j.name} · ${TFL[j.tf]} · ${st}</span><span class="go">на графике ›</span></div>
+  <div class="mt inf"><span>${j.name} · ${TFL[j.tf]} · ${st}${j.st!='act'&&tradeRes(j)?' · '+money(tradeRes(j).net):''}</span><span class="go">на графике ›</span></div>
   <div class="why${o?' open':''}"><div><div class="wi"><ol>${j.why.map(w=>`<li>${w}</li>`).join('')}</ol></div></div></div>${rl(j)}${j.st=='act'?`<button data-cl="${j.key}" class="cl">Закрыть сделку</button>`:''}</div>`}
 
-function panel(){const A=JR.filter(j=>j.st=='act'),act=A.slice(-3).reverse(),s=S.sig,done=JR.filter(j=>j.st=='tp'||j.st=='sl'),w=done.filter(j=>j.st=='tp').length;
+function panel(){snapRisk();const A=JR.filter(j=>j.st=='act'),act=A.slice(-3).reverse(),s=S.sig,done=JR.filter(j=>j.st=='tp'||j.st=='sl'),w=done.filter(j=>j.st=='tp').length;
   if(!A.length)S.skip='';
   const op=k=>S.wo&&S.wo[k]?' open':'';
   let h=act.map(card).join('')+(S.skip?`<div class="card mt">Пропущен сигнал ${S.skip}: он против уже открытой сделки.</div>`:'');
@@ -442,7 +450,7 @@ document.addEventListener('touchstart',()=>{},{passive:true});document.addEventL
   if(b.id!='pesave'&&b.id!='pedel')snd('tap');
   if(b.dataset.cy||b.dataset.day||b.dataset.sg||['cbtn','calx','pesave','pedel','pex'].includes(b.id)){calClick(b);return}
   if(b.dataset.why){const k='w'+b.dataset.why,cd=b.closest('.card'),w=cd&&cd.querySelector('.why');S.wo=S.wo||{};S.wo[k]=!S.wo[k];b.classList.toggle('open',!!S.wo[k]);if(w)w.classList.toggle('open',!!S.wo[k]);return}
-  if(b.dataset.cl){const j=JR.find(x=>x.key==b.dataset.cl);if(j){j.st='exp';j.te=Date.now();svJR();srvOp({op:'close',key:j.key});panel();draw()}return}
+  if(b.dataset.cl){const j=JR.find(x=>x.key==b.dataset.cl);if(j){j.st='exp';j.te=Date.now();{const px=j.sym==S.sym&&S.C.length?S.C.at(-1).c:null;if(px!=null){XP[j.key]=px;svXP()}else kl(j.sym,j.tf).then(c=>{XP[j.key]=c.at(-1).c;svXP();panel();if(!$('cal').hidden)renderCal()}).catch(()=>{})}svJR();srvOp({op:'close',key:j.key});panel();draw()}return}
   if(b.dataset.k){const k=b.dataset.k,v=b.dataset.v;S[k]=v;S.cur=null;S.pre=null;
     if(k=='sym'){DR=ldDR(v);S.sel=-1}if(k=='sym'||k=='tf'){S.first=true;S.C=[];S.cw=8;S.vs=1;S.vo=0;load()}ui();draw();return}
   if(b.id=='jrc'&&confirm('Сбросить журнал и статистику?')){JR=[];svJR();srvOp({op:'reset'});panel();draw()}
@@ -466,16 +474,33 @@ const dk=(y,m,d)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'
 const sgn=v=>v>0?'+':v<0?'−':'',pcl=v=>v>0?'pos':v<0?'neg':'';
 const money=v=>sgn(v)+'$'+Math.abs(v).toFixed(2).replace(/\.?0+$/,'');
 const shortv=v=>{const a=Math.abs(v);return sgn(v)+(a>=1000?(a/1000).toFixed(a>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(a*100)/100))};
-function calHTML(){const Y=S.cy,now=new Date(),today=dk(now.getFullYear(),now.getMonth(),now.getDate());let yt=0,pd=0,ld=0;
-  for(const k in PNL)if(k.startsWith(Y+'-')){yt+=PNL[k];if(PNL[k]>0)pd++;else if(PNL[k]<0)ld++}
+// связь календаря со сделками: риск и комиссия запоминаются на момент появления сделки
+let LED={},XP={};try{LED=JSON.parse(ls.get('pnlled')||'{}');XP=JSON.parse(ls.get('pnlx')||'{}')}catch(e){}
+const svXP=()=>ls.set('pnlx',JSON.stringify(XP));
+const autoOn=()=>ls.get('pnlauto')!=='0';
+const riskNow=()=>{const dep=+ls.get('dep'),rk=+ls.get('rk')||1;return dep>0?dep*rk/100:0};
+const feeNow=()=>{const f=ls.get('fee');return f===''||f==null?0.1:Math.max(0,+f||0)};
+function snapRisk(){const ru=riskNow();if(!ru)return;let ch=0;for(const j of JR)if(!LED[j.key]){LED[j.key]={ru,fee:feeNow()};ch=1}if(ch)ls.set('pnlled',JSON.stringify(LED))}
+function tradeRes(j){const L=LED[j.key],dist=Math.abs(j.E-j.SL);if(!L||!dist)return null;let r;
+  if(j.st=='tp')r=Math.abs(j.TP-j.E)/dist;else if(j.st=='sl')r=-1;else if(j.st=='exp'&&XP[j.key]!=null)r=(j.d=='B'?XP[j.key]-j.E:j.E-XP[j.key])/dist;else return null;
+  const gross=r*L.ru,fee=L.ru*j.E/dist*L.fee/100;return{r,gross,fee,net:gross-fee}}
+function autoDays(){const AD={};if(!autoOn())return AD;snapRisk();
+  for(const j of JR){if(j.st=='act'||!j.te)continue;const d=new Date(j.te),k=dk(d.getFullYear(),d.getMonth(),d.getDate()),a=AD[k]||(AD[k]={sum:0,n:0,tp:0,sl:0,r:0,list:[],skip:[]}),r=tradeRes(j);
+    if(!r){a.skip.push(j);continue}a.list.push({j,r});a.n++;a.sum+=r.net;a.r+=r.r;if(j.st=='tp')a.tp++;else if(j.st=='sl')a.sl++}
+  for(const k in AD)AD[k].sum=Math.round(AD[k].sum*100)/100;return AD}
+const fRr=r=>{const v=Math.round(r*100)/100;return(v>0?'+':v<0?'−':'')+Math.abs(v)+'R'};
+function calHTML(){const Y=S.cy,now=new Date(),today=dk(now.getFullYear(),now.getMonth(),now.getDate()),AD=autoDays(),val=k=>PNL[k]!=null?PNL[k]:(AD[k]&&AD[k].n?AD[k].sum:undefined);
+  let yt=0,pd=0,ld=0,bt=0,btp=0,bsl=0,br=0;
+  for(const k of new Set([...Object.keys(PNL),...Object.keys(AD)])){if(!k.startsWith(Y+'-'))continue;const v=val(k);if(v!=null){yt+=v;if(v>0)pd++;else if(v<0)ld++}if(AD[k]){bt+=AD[k].n;btp+=AD[k].tp;bsl+=AD[k].sl;br+=AD[k].r}}
   yt=Math.round(yt*100)/100;
-  const note=SRV()?(S.pok===false?'Сервер недоступен: записи пока только на этом телефоне.':'Записи копируются на ваш сервер.'):'Записи хранятся только на этом телефоне. Подключите сервер в настройках, чтобы они не пропали при очистке данных.';
+  const ru=riskNow(),fee=feeNow(),srv=SRV()?(S.pok===false?'Сервер недоступен: ручные записи пока только на этом телефоне.':'Ручные записи копируются на ваш сервер.'):'Ручные записи хранятся только на этом телефоне. Подключите сервер в настройках, чтобы они не пропали при очистке данных.',
+    rn=!autoOn()?'Автоподсчёт по сделкам бота выключен в настройках.':ru?`Риск на сделку $${ru.toFixed(2)}: тейк +$${(2*ru).toFixed(2)}, стоп −$${ru.toFixed(2)}, комиссия ${fee}% за круг.`:'Укажите депозит и риск в настройках, и календарь сам посчитает сделки бота.';
   $('calh').innerHTML=`<button data-cy="-1">‹</button><b>${Y}</b><button data-cy="1">›</button><span class="yt ${pcl(yt)}">Итого за год ${money(yt)}</span>`;
-  let h=`<div class="cs">Прибыльных дней ${pd} · убыточных ${ld}<br>${note}</div>`;
+  let h=`<div class="cs">Прибыльных дней ${pd} · убыточных ${ld}${bt?`<br>Сделок бота: ${bt} (тейк ${btp}, стоп ${bsl}) · ${fRr(br)}`:''}<br>${rn}<br>● на клетке: день посчитан по сделкам бота, без точки: введён вручную.<br>${srv}</div>`;
   for(let m=0;m<12;m++){const dim=new Date(Y,m+1,0).getDate(),off=(new Date(Y,m,1).getDay()+6)%7;let mt=0,has=0;
-    for(let d=1;d<=dim;d++){const v=PNL[dk(Y,m,d)];if(v!=null){mt+=v;has=1}}mt=Math.round(mt*100)/100;
+    for(let d=1;d<=dim;d++){const v=val(dk(Y,m,d));if(v!=null){mt+=v;has=1}}mt=Math.round(mt*100)/100;
     h+=`<div class="cm" id="m${m}"><div class="cmh"><b>${MN[m]}</b><span class="${pcl(mt)}">${has?money(mt):''}</span></div><div class="cg">${DN.map(x=>`<i>${x}</i>`).join('')}`+'<u></u>'.repeat(off);
-    for(let d=1;d<=dim;d++){const k=dk(Y,m,d),v=PNL[k];h+=`<button class="cd${v>0?' p':v<0?' l':v===0?' z':''}${k==today?' td':''}" data-day="${k}"><em>${d}</em>${v!=null?`<small>${shortv(v)}</small>`:''}</button>`}
+    for(let d=1;d<=dim;d++){const k=dk(Y,m,d),v=val(k),au=PNL[k]==null&&v!=null;h+=`<button class="cd${v>0?' p':v<0?' l':v===0?' z':''}${au?' au':''}${k==today?' td':''}" data-day="${k}"><em>${d}</em>${v!=null?`<small>${shortv(v)}</small>`:''}</button>`}
     h+='</div></div>'}
   return h}
 const renderCal=()=>{$('calb').innerHTML=calHTML()};
@@ -483,7 +508,11 @@ function openCal(){S.cy=new Date().getFullYear();renderCal();showL('cal');const 
 const syncSg=()=>document.querySelectorAll('#pe [data-sg]').forEach(b=>b.classList.toggle('on',+b.dataset.sg==S.sg));
 function openDay(k){const[y,m,d]=k.split('-').map(Number),v=PNL[k];S.pd=k;S.sg=v<0?-1:1;
   {const t=new Date(y,m-1,d).toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/\s?г\.$/,'');$('pdt').textContent=t.charAt(0).toUpperCase()+t.slice(1)}
-  $('pa').value=v==null?'':String(Math.abs(v));$('pedel').style.display=v==null?'none':'';syncSg();showL('pe');setTimeout(()=>$('pa').focus(),140)}
+  const a=autoDays()[k],has=a&&a.list.length;let hh='';
+  if(a&&(a.list.length||a.skip.length)){hh=a.list.map(({j,r})=>`<div class="tr"><span>${j.sym} ${j.d=='B'?'LONG':'SHORT'} ${TFL[j.tf]} · ${j.st=='tp'?'тейк':j.st=='sl'?'стоп':'вручную'}</span><span class="${pcl(r.net)}">${fRr(r.r)} · ${money(r.net)}</span></div>`).join('')+a.skip.map(j=>`<div class="tr"><span>${j.sym} ${j.d=='B'?'LONG':'SHORT'} ${TFL[j.tf]} · ${riskNow()?'закрыта без цены выхода':'нет данных о риске'}</span><span class="mt">не учтена</span></div>`).join('')+(a.list.length?`<div class="trs"><span>По сделкам бота</span><span class="${pcl(a.sum)}">${money(a.sum)}</span></div>`:'')}
+  $('petr').innerHTML=hh;$('petr').style.display=hh?'block':'none';
+  $('pecap').textContent=has?(v==null?'Если вы торговали иначе, введите свой итог за день: он заменит расчёт по сделкам бота.':'Это ваша запись: она заменяет расчёт по сделкам бота.'):'';
+  $('pa').value=v==null?'':String(Math.abs(v));$('pa').placeholder=has&&v==null?'авто: '+money(a.sum):'Сумма, $';$('pedel').textContent=v!=null&&has?'Вернуть авто':'Удалить';$('pedel').style.display=v==null?'none':'';syncSg();showL('pe');setTimeout(()=>$('pa').focus(),140)}
 async function pnlSend(k,v){if(!SRV()){return}try{await srv('/pnl',{d:k,v});S.pok=true}catch(e){S.pok=false}if(!$('cal').hidden)renderCal()}
 function saveDay(){const raw=$('pa').value.replace(',','.').replace(/\s/g,'').replace('−','-'),n=parseFloat(raw);if(!isFinite(n)){toast('Введите сумму, например 12.5');return}
   const v=(Math.round(Math.abs(n)*100)/100*(raw[0]=='-'?-1:S.sg))||0;PNL[S.pd]=v;svPNL();hideL('pe');renderCal();snd('ok');pnlSend(S.pd,v)}
@@ -508,11 +537,12 @@ let AC=null;const sndOn=()=>ls.get('snd')!=='0';
 function snd(k){if(!sndOn())return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();
   const q={tap:[[1400,.022,0,.045]],ok:[[660,.05,0,.16],[990,.05,.1,.22]],del:[[330,.05,0,.18]],sig:[[784,.07,0,.22],[1175,.07,.16,.34]],tp:[[660,.06,0,.16],[880,.06,.11,.16],[1320,.06,.22,.34]],sl:[[440,.06,0,.22],[311,.06,.17,.34]]}[k]||[];
   for(const[f,g,d0,du]of q){const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime+d0;o.type='sine';o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(g,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+du);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+du+.03)}}catch(e){}}
+function initPnl(){$('fee').value=ls.get('fee');$('fee').onchange=e=>{ls.set('fee',e.target.value);panel();if(!$('cal').hidden)renderCal()};$('pau').checked=autoOn();$('pau').onchange=e=>{ls.set('pnlauto',e.target.checked?'1':'0');panel();if(!$('cal').hidden)renderCal()}}
 function initSnd(){$('snd').checked=sndOn();$('snd').onchange=e=>{ls.set('snd',e.target.checked?'1':'0');if(e.target.checked)snd('ok')}}
 function openByTag(tag){const key=String(tag).replace(/^c(?=[A-Z]{2,5}\|)/,'');if(!JR.find(x=>x.key==key))return false;focusJ(key);return true}
 async function tryF(){const q=new URLSearchParams(location.search).get('f');if(!q)return;try{history.replaceState(null,'',location.pathname)}catch(e){}
   if(!openByTag(q)&&SRV()){await pullJR();openByTag(q)}}
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&ev.data.focus)openByTag(ev.data.focus)});
-ui();nbar();syncSrv();pnlPull();initSnd();load();tryF();setInterval(()=>{if(!dr&&!pi)load()},60000);
+ui();nbar();syncSrv();pnlPull();initSnd();initPnl();load();tryF();setInterval(()=>{if(!dr&&!pi)load()},60000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
